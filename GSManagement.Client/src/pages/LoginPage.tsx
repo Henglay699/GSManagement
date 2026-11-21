@@ -19,7 +19,8 @@ function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   // Where RequireAuth sent the user from, so they land back there after login.
-  const from = (location.state as { from?: string } | null)?.from ?? paths.users;
+  // Otherwise "/" picks the first page they may open (My Work for operators).
+  const from = (location.state as { from?: string } | null)?.from ?? "/";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

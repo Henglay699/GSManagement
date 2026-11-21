@@ -36,6 +36,12 @@ public class Client
     public string? CdcNo { get; set; }
     public DateOnly? CdcValidUntil { get; set; }
 
+    /// <summary>Address in Khmer, as printed on the tax invoice.</summary>
+    public string? AddressKm { get; set; }
+
+    /// <summary>Commission (CM) per declaration; null uses the company default ($50; JR Apparel is $0).</summary>
+    public decimal? CommissionUsd { get; set; }
+
     public string? Notes { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

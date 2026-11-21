@@ -3,7 +3,8 @@
 
 @variant dark (&:where(.dark, .dark *));
 
-/* Helvetica, bundled from the GS prototype (public/fonts). Kantumruy Pro picks up Khmer text. */
+/* Helvetica, bundled from the GS prototype (public/fonts): the fallback face. Kantumruy Pro is
+   kept for the printed documents (.pd). */
 @font-face {
   font-family: 'Helvetica';
   src: url('/fonts/helvetica-light-587ebe5a59211.ttf') format('truetype');
@@ -40,8 +41,41 @@
   font-display: swap;
 }
 
+/* The GS Shipping Plans typography: Inter (variable, self-hosted in public/fonts, SIL OFL) for
+   the app, built for dense data screens; Google's "Khmer" font only for Khmer characters, so it
+   goes first in the stack and English keeps Inter. Helvetica stays as the fallback. */
+@font-face {
+  font-family: 'Inter Variable';
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter Variable';
+  src: url('/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'GS Khmer';
+  src: url('/fonts/khmer-khmer-400-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
 @theme {
-  --font-sans: 'Helvetica', 'Kantumruy Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'GS Khmer', 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica', sans-serif;
 }
 
 html,
@@ -52,6 +86,19 @@ body,
   padding: 0;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Inter: a clearer 1 / l / I (cv11), optical sizing, and figures that line up in columns. */
+body {
+  font-feature-settings: 'cv11' 1, 'ss01' 0;
+  font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums;
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 body {
@@ -327,7 +374,7 @@ body {
 
 .pd {
   color: #0f172a;
-  font: 9pt/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 9pt/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Kantumruy Pro", sans-serif;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -576,4 +623,45 @@ body {
 }
 .pd-compact .pd-sign-line {
   height: 26px;
+}
+
+/* ---------------------------------------------------------------------------
+   Billing documents (components/customs/BillingPapers.tsx): an A4 sheet on
+   screen, one page each when printed.
+   ------------------------------------------------------------------------- */
+.paper {
+  width: 210mm;
+  min-height: 270mm;
+  margin: 0 auto 24px;
+  padding: 14mm 14mm 16mm;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.08);
+}
+.paper-void {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-24deg);
+  font: 700 64pt/1 system-ui, sans-serif;
+  letter-spacing: 0.2em;
+  color: rgb(190 18 60 / 0.16);
+  border: 6px solid rgb(190 18 60 / 0.16);
+  padding: 4mm 10mm;
+  pointer-events: none;
+}
+@media print {
+  .paper {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .paper + .paper {
+    break-before: page;
+  }
 }

@@ -253,6 +253,8 @@ public class ClientService(GSDbContext context) : IClientService
         client.CdcNo = Clean(dto.CdcNo);
         client.CdcValidUntil = dto.CdcValidUntil;
         client.Notes = Clean(dto.Notes);
+        client.AddressKm = Clean(dto.AddressKm);
+        client.CommissionUsd = dto.CommissionUsd is decimal cm ? Math.Max(0, Math.Round(cm, 2)) : null;
         client.IsActive = dto.IsActive;
     }
 
@@ -270,6 +272,8 @@ public class ClientService(GSDbContext context) : IClientService
         c.CdcNo,
         c.CdcValidUntil,
         c.Notes,
+        c.AddressKm,
+        c.CommissionUsd,
         c.IsActive,
         c.CreatedAt,
         c.Operators

@@ -6,7 +6,10 @@ export const paths = {
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
   profile: "/profile",
-  dashboard: "/dashboard",
+  // Each workspace's home page (see lib/workspaces.tsx).
+  dashboard: "/hr",
+  operationsHome: "/operations",
+  accountingHome: "/accounting",
 
   // Self-service pages every employee gets, no permission needed.
   myToday: "/me/today",
@@ -35,7 +38,31 @@ export const paths = {
 
   // Clients (factories): operators see their own; the Operations Manager sees all.
   clients: "/clients",
+  clientDetail: (id: Id, tab?: string) => (tab ? `/clients/${id}?tab=${tab}` : `/clients/${id}`),
+
+  // Operations: the signed-in user's queue, and import/export jobs.
+  myWork: "/my-work",
+  // Shipping plans: the import and export lists, and one shipment's form.
+  plans: (kind: "import" | "export" = "import") => `/plans/${kind}`,
+  shipments: "/plans/import",
+  shipmentCreate: "/plans/new",
+  newShipment: (direction: "import" | "export", clientId?: Id) =>
+    clientId ? `/plans/new?direction=${direction}&clientId=${clientId}` : `/plans/new?direction=${direction}`,
+  shipmentDetail: (id: Id) => `/plans/${id}`,
   monthlyReport: "/reports/monthly",
+
+  // Customs brokerage: clients' CDC master lists, accounting, and the customs setup.
+  cdc: (clientId?: Id) => (clientId ? `/cdc?clientId=${clientId}` : "/cdc"),
+  ledger: (month?: string) => (month ? `/accounting/ledger?month=${month}` : "/accounting/ledger"),
+  billing: (month?: string) => (month ? `/accounting/billing?month=${month}` : "/accounting/billing"),
+  clientBilling: (clientId: Id, month?: string) =>
+    month ? `/accounting/billing/${clientId}?month=${month}` : `/accounting/billing/${clientId}`,
+  accountingDocuments: "/accounting/documents",
+  brokerPayments: (month?: string) => (month ? `/accounting/broker?month=${month}` : "/accounting/broker"),
+  printDocument: (id: Id) => `/print/documents/${id}`,
+  printReceipt: (id: Id) => `/print/receipts/${id}`,
+  printPack: (clientId: Id, month: string) => `/print/billing/${clientId}?month=${month}`,
+  customsSettings: "/settings/customs",
 
   leaveRequests: "/leaves/requests",
   leaveHistory: "/leaves/history",

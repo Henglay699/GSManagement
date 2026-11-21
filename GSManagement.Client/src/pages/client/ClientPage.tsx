@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Building2,
   ChevronLeft,
@@ -23,6 +24,7 @@ import { useAsync } from "../../hooks/useAsync";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { getErrorMessage } from "../../lib/api";
 import { Permission } from "../../lib/permissions";
+import { paths } from "../../lib/paths";
 import { deactivateClient, fetchClientOperators, fetchClients } from "../../services/clientService";
 import type { Client, OperatorOption } from "../../types/client";
 
@@ -289,7 +291,9 @@ export default function ClientPage() {
                               {c.code}
                             </span>
                           )}
-                          <span className="font-semibold text-fg">{c.companyName}</span>
+                          <Link to={paths.clientDetail(c.id)} className="font-semibold text-fg hover:text-indigo-600">
+                            {c.companyName}
+                          </Link>
                           {c.isMine && seeAll && (
                             <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">Mine</span>
                           )}

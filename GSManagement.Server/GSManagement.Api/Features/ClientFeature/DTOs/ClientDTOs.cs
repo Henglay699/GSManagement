@@ -17,6 +17,9 @@ public record ClientDto(
     string? CdcNo,
     DateOnly? CdcValidUntil,
     string? Notes,
+    string? AddressKm,
+    /// <summary>CM per declaration; null = the company default.</summary>
+    decimal? CommissionUsd,
     bool IsActive,
     DateTime CreatedAt,
     List<ClientOperatorDto> Operators,
@@ -38,7 +41,9 @@ public record SaveClientDto(
     string? CdcNo,
     DateOnly? CdcValidUntil,
     string? Notes,
-    bool IsActive = true
+    bool IsActive = true,
+    string? AddressKm = null,
+    decimal? CommissionUsd = null
 );
 
 /// <summary>Body for PUT /api/clients/{id}/operators: who handles the client.</summary>

@@ -8,6 +8,9 @@ public enum PermissionModule
     Attendance,
     Client,
     Leave,
-    Shift
+    Shift,
+    Shipment,
+    Accounting,
+    Settings
 }
 

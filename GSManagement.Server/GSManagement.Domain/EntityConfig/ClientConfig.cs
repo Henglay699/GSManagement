@@ -24,6 +24,8 @@ internal class ClientConfig : IEntityTypeConfiguration<Client>
         builder.Property(c => c.Phone).HasMaxLength(40);
         builder.Property(c => c.CdcNo).HasMaxLength(60);
         builder.Property(c => c.Notes).HasMaxLength(1000);
+        builder.Property(c => c.AddressKm).HasMaxLength(400);
+        builder.Property(c => c.CommissionUsd).HasPrecision(16, 2);
         builder.Property(c => c.IsActive).HasDefaultValue(true);
 
         // Codes are unique when given (JR, JYX…); several clients may have none yet.

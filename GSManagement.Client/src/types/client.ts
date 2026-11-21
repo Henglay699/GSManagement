@@ -21,6 +21,9 @@ export interface Client {
   cdcNo?: string | null;
   cdcValidUntil?: string | null; // "YYYY-MM-DD"
   notes?: string | null;
+  addressKm?: string | null;
+  /** CM per declaration; null = the company default. */
+  commissionUsd?: number | null;
   isActive: boolean;
   createdAt: string;
   operators: ClientOperator[];
@@ -42,6 +45,8 @@ export interface SaveClientDto {
   cdcValidUntil?: string | null;
   notes?: string | null;
   isActive: boolean;
+  addressKm?: string | null;
+  commissionUsd?: number | null;
 }
 
 export interface OperatorOption {

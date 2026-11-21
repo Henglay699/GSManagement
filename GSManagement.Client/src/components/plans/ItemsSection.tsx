@@ -1,0 +1,385 @@
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ChevronDown, ChevronRight, ChevronsUpDown, ClipboardPaste, DollarSign, Plus, Trash2 } from "lucide-react";
+import Modal from "../ui/Modal";
+import { Section } from "./FormKit";
+import { boxClass, usePlanForm } from "../../lib/planFormContext";
+import { blankInvoice, blankLine, toNum, type InvoiceForm, type LineForm } from "../../lib/planForm";
+import { fmtMoney, fmtQty, parsePastedLines } from "../../lib/customs";
+import { fetchCdcOptions } from "../../services/customsService";
+import type { CdcOption } from "../../types/customs";
+
+const cell = `${boxClass} h-8 px-2 text-xs`;
+const num = (v: string) => toNum(v);
+
+/**
+ * The cargo invoices and their lines. Imports list the client's CDC master-list items (their
+ * quantity draws the balance down); exports list PO, style, PCS, CTNS and FOB.
+ */
+export default function ItemsSection({
+  stored,
+  canOverride,
+}: {
+  /** Quantity of each CDC item already saved on this shipment (it's added back to the balance). */
+  stored: Map<string, number>;
+  canOverride: boolean;
+}) {
+  const { form, set, readOnly } = usePlanForm();
+  const imp = form.direction === "Import";
+  const [options, setOptions] = useState<CdcOption[]>([]);
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const [paste, setPaste] = useState<{ invoiceKey: string; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!imp || !form.clientId) return;
+    fetchCdcOptions(Number(form.clientId)).then(setOptions, () => setOptions([]));
+  }, [imp, form.clientId]);
+
+  const optionById = useMemo(() => new Map(options.map((o) => [String(o.id), o])), [options]);
+
+  // What each CDC item has left after this shipment.
+  const over = useMemo(() => {
+    const wanted = new Map<string, number>();
+    for (const l of form.invoices.flatMap((i) => i.lines))
+      if (l.cdcItemId) wanted.set(l.cdcItemId, (wanted.get(l.cdcItemId) ?? 0) + num(l.quantity));
+    const left = new Map<string, { left: number; option: CdcOption }>();
+    for (const [id, qty] of wanted) {
+      const o = optionById.get(id);
+      if (o) left.set(id, { left: o.balance + (stored.get(id) ?? 0) - qty, option: o });
+    }
+    return left;
+  }, [form.invoices, optionById, stored]);
+
+  const setInvoice = (k: string, patch: Partial<InvoiceForm>) =>
+    set({ invoices: form.invoices.map((i) => (i.key === k ? { ...i, ...patch } : i)) });
+  const setLine = (ik: string, lk: string, patch: Partial<LineForm>) =>
+    set({ invoices: form.invoices.map((i) => (i.key === ik ? { ...i, lines: i.lines.map((l) => (l.key === lk ? { ...l, ...patch } : l)) } : i)) });
+  const reasonFor = (id: string) => form.invoices.flatMap((i) => i.lines).find((l) => l.cdcItemId === id && l.overrideReason)?.overrideReason ?? "";
+  const setReason = (id: string, reason: string) =>
+    set({ invoices: form.invoices.map((i) => ({ ...i, lines: i.lines.map((l) => (l.cdcItemId === id ? { ...l, overrideReason: reason } : l)) })) });
+
+  const allOpen = closed.size === 0;
+  const totals = form.invoices.flatMap((i) => i.lines).reduce(
+    (t, l) => ({ pcs: t.pcs + num(l.quantity), ctns: t.ctns + num(l.ctns), cbm: t.cbm + num(l.cbm), fob: t.fob + Math.round(num(l.quantity) * num(l.unitPrice) * 100) / 100 }),
+    { pcs: 0, ctns: 0, cbm: 0, fob: 0 },
+  );
+
+  return (
+    <Section
+      title={imp ? "Cargo Invoices & CDC Items" : "Cargo, Pricing & FOB"}
+      icon={DollarSign}
+      cols={1}
+      action={
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => setClosed(allOpen ? new Set(form.invoices.map((i) => i.key)) : new Set())}
+          >
+            <ChevronsUpDown size={13} /> {allOpen ? "Collapse all" : "Expand all"}
+          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => set({ invoices: [...form.invoices, blankInvoice(form.invoices[0]?.invoiceDate ?? "")] })}
+            >
+              <Plus size={13} /> Add Invoice
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-fg-3">
+        <span>
+          {form.invoices.length} invoice{form.invoices.length === 1 ? "" : "s"}
+        </span>
+        <span>{imp ? "Pkgs" : "CTNS"} <strong className="text-fg">{fmtQty(totals.ctns)}</strong></span>
+        <span>{imp ? "Quantity" : "PCS"} <strong className="text-fg">{fmtQty(totals.pcs)}</strong></span>
+        <span>CBM <strong className="text-fg">{fmtQty(totals.cbm)}</strong></span>
+        <span>{imp ? "Amount" : "Total FOB"} <strong className="text-fg">{fmtMoney(totals.fob)} USD</strong></span>
+      </div>
+
+      {form.invoices.map((inv, gi) => {
+        const isOpen = !closed.has(inv.key);
+        const amount = inv.lines.reduce((a, l) => a + Math.round(num(l.quantity) * num(l.unitPrice) * 100) / 100, 0);
+        return (
+          <div key={inv.key} className="overflow-hidden rounded-xl border border-line">
+            <div className="flex flex-wrap items-center gap-3 bg-inset px-3 py-2.5">
+              <button
+                type="button"
+                className="btn-ghost rounded-lg p-1"
+                aria-label={isOpen ? "Collapse" : "Expand"}
+                onClick={() => setClosed((s) => { const n = new Set(s); if (n.has(inv.key)) n.delete(inv.key); else n.add(inv.key); return n; })}
+              >
+                {isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              </button>
+              <div className="w-48">
+                <input
+                  aria-label="Invoice no."
+                  className={`${cell} font-semibold uppercase`}
+                  placeholder={`Invoice ${gi + 1} no.`}
+                  value={inv.invoiceNo}
+                  onChange={(e) => setInvoice(inv.key, { invoiceNo: e.target.value })}
+                  disabled={readOnly}
+                />
+              </div>
+              <input
+                aria-label="Invoice date"
+                type="date"
+                className={`${cell} w-36`}
+                value={inv.invoiceDate}
+                onChange={(e) => setInvoice(inv.key, { invoiceDate: e.target.value })}
+                disabled={readOnly}
+              />
+              <input
+                aria-label="Currency"
+                className={`${cell} w-16 uppercase`}
+                maxLength={3}
+                value={inv.currency}
+                onChange={(e) => setInvoice(inv.key, { currency: e.target.value })}
+                disabled={readOnly}
+              />
+              <span className="ml-auto text-xs text-fg-3">
+                {inv.lines.length} {imp ? "item" : "line"}
+                {inv.lines.length === 1 ? "" : "s"} · <strong className="text-fg">{fmtMoney(amount)}</strong> {inv.currency}
+              </span>
+              {!readOnly && form.invoices.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-ghost rounded-lg p-1.5 text-fg-3 hover:text-rose-600"
+                  aria-label="Remove invoice"
+                  onClick={() => set({ invoices: form.invoices.filter((i) => i.key !== inv.key) })}
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
+            </div>
+
+            {isOpen && (
+              <div className="p-3">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="text-left text-[11px] font-semibold uppercase tracking-wide text-fg-3">
+                        <th className="w-7 pb-2">No.</th>
+                        {imp ? (
+                          <>
+                            <th className="min-w-64 pb-2">Item</th>
+                            <th className="w-20 pb-2 text-right">Pkgs</th>
+                            <th className="w-24 px-1 pb-2 text-right">Quantity</th>
+                            <th className="w-20 px-2 pb-2">CDC Unit</th>
+                          </>
+                        ) : (
+                          <>
+                            <th className="min-w-52 pb-2">Description</th>
+                            <th className="w-24 pb-2">PO No.</th>
+                            <th className="w-24 pb-2">Style</th>
+                            <th className="w-24 pb-2 text-right">PCS</th>
+                            <th className="w-20 pb-2 text-right">CTNS</th>
+                          </>
+                        )}
+                        <th className="w-24 pb-2 text-right">Net Wt (KGS)</th>
+                        <th className="w-24 pb-2 text-right">Gross Wt (KGS)</th>
+                        <th className="w-20 pb-2 text-right">CBM</th>
+                        <th className="w-24 pb-2 text-right">Unit Price (USD)</th>
+                        <th className="w-28 pb-2 text-right">{imp ? "Amount (USD)" : "Line Total (USD)"}</th>
+                        {!readOnly && <th className="w-8 pb-2" />}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {inv.lines.map((l, li) => {
+                        const check = l.cdcItemId ? over.get(l.cdcItemId) : undefined;
+                        const n = (k: keyof LineForm, w = "") => (
+                          <td className={`px-1 py-1 ${w}`}>
+                            <input
+                              className={`${cell} text-right`}
+                              inputMode="decimal"
+                              value={l[k] as string}
+                              onChange={(e) => setLine(inv.key, l.key, { [k]: e.target.value })}
+                              disabled={readOnly}
+                            />
+                          </td>
+                        );
+                        const t = (k: keyof LineForm, extra = "") => (
+                          <td className="px-1 py-1">
+                            <input
+                              className={`${cell} ${extra}`}
+                              value={l[k] as string}
+                              onChange={(e) => setLine(inv.key, l.key, { [k]: e.target.value })}
+                              disabled={readOnly}
+                            />
+                          </td>
+                        );
+                        return (
+                          <tr key={l.key} className="align-top">
+                            <td className="pt-2.5 text-fg-3">{li + 1}</td>
+                            {imp ? (
+                              <>
+                                <td className="px-1 py-1">
+                                  {options.length > 0 ? (
+                                    <select
+                                      className={cell}
+                                      value={l.cdcItemId}
+                                      onChange={(e) => {
+                                        const o = optionById.get(e.target.value);
+                                        setLine(inv.key, l.key, {
+                                          cdcItemId: e.target.value,
+                                          description: o ? o.name : l.description,
+                                          unit: o ? o.unit : l.unit,
+                                        });
+                                      }}
+                                      disabled={readOnly}
+                                    >
+                                      <option value="">{l.description && !l.cdcItemId ? `${l.description} (not on the CDC list)` : "Choose a CDC item…"}</option>
+                                      {options.map((o) => (
+                                        <option key={o.id} value={o.id}>
+                                          {o.declareRef} · {o.name} ({fmtQty(o.balance)} {o.unit} left)
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <input
+                                      className={cell}
+                                      placeholder="Item description"
+                                      value={l.description}
+                                      onChange={(e) => setLine(inv.key, l.key, { description: e.target.value })}
+                                      disabled={readOnly}
+                                    />
+                                  )}
+                                  {check && (
+                                    <div className={`mt-1 text-[11px] ${check.left < 0 ? "font-semibold text-rose-600" : "text-fg-3"}`}>
+                                      {check.left < 0
+                                        ? `${fmtQty(-check.left)} ${check.option.unit} over the CDC list`
+                                        : `${fmtQty(check.left)} ${check.option.unit} left after this shipment`}
+                                    </div>
+                                  )}
+                                </td>
+                                {n("ctns")}
+                                {n("quantity")}
+                                {t("unit", "uppercase")}
+                              </>
+                            ) : (
+                              <>
+                                {t("description")}
+                                {t("poNo", "uppercase")}
+                                {t("styleNo", "uppercase")}
+                                {n("quantity")}
+                                {n("ctns")}
+                              </>
+                            )}
+                            {n("netWeightKg")}
+                            {n("grossWeightKg")}
+                            {n("cbm")}
+                            {n("unitPrice")}
+                            <td className="px-2 pt-2.5 text-right font-medium tabular-nums text-fg">
+                              {fmtMoney(Math.round(num(l.quantity) * num(l.unitPrice) * 100) / 100)}
+                            </td>
+                            {!readOnly && (
+                              <td className="pt-1.5">
+                                <button
+                                  type="button"
+                                  className="btn-ghost rounded-lg p-1.5 text-fg-3"
+                                  aria-label="Remove line"
+                                  onClick={() => setInvoice(inv.key, { lines: inv.lines.filter((x) => x.key !== l.key) })}
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {!readOnly && (
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => setInvoice(inv.key, { lines: [...inv.lines, blankLine()] })}>
+                      <Plus size={13} /> Add {imp ? "item" : "line"}
+                    </button>
+                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => setPaste({ invoiceKey: inv.key, text: "" })}>
+                      <ClipboardPaste size={13} /> Paste from Excel
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {[...over.entries()].filter(([, v]) => v.left < 0).length > 0 && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 dark:border-rose-500/30 dark:bg-rose-500/5">
+          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-rose-700 dark:text-rose-400">
+            <AlertTriangle size={16} /> These items exceed the remaining CDC balance
+          </div>
+          <div className="space-y-2">
+            {[...over.entries()]
+              .filter(([, v]) => v.left < 0)
+              .map(([id, v]) => (
+                <div key={id} className="grid gap-2 sm:grid-cols-[1fr_1.3fr] sm:items-center">
+                  <div className="text-xs text-fg-2">
+                    <strong className="text-fg">{v.option.declareRef}</strong> {v.option.name}: {fmtQty(-v.left)} {v.option.unit} over
+                  </div>
+                  {canOverride && !readOnly ? (
+                    <input
+                      className={boxClass}
+                      placeholder="Reason to import it anyway (e.g. amendment applied)"
+                      value={reasonFor(id)}
+                      onChange={(e) => setReason(id, e.target.value)}
+                    />
+                  ) : (
+                    <span className="text-xs text-fg-3">
+                      {reasonFor(id) ? `Approved: “${reasonFor(id)}”` : "Lower the quantity, or ask the Operations Manager to approve it."}
+                    </span>
+                  )}
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {paste && (
+        <Modal
+          title="Paste lines from Excel"
+          description={imp ? "Columns: Description, HS code, Quantity, Unit, Unit price." : "Columns: Description, HS code, PCS, Unit, Unit price."}
+          onClose={() => setPaste(null)}
+          width="lg"
+          footer={
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => setPaste(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!parsePastedLines(paste.text).length}
+                onClick={() => {
+                  const rows = parsePastedLines(paste.text);
+                  set({
+                    invoices: form.invoices.map((i) =>
+                      i.key !== paste.invoiceKey
+                        ? i
+                        : { ...i, lines: [...i.lines.filter((x) => x.description.trim() || x.cdcItemId), ...rows.map((r) => ({ ...blankLine(), ...r }))] },
+                    ),
+                  });
+                  setPaste(null);
+                }}
+              >
+                Add {parsePastedLines(paste.text).length || ""} lines
+              </button>
+            </>
+          }
+        >
+          <textarea
+            autoFocus
+            className="input min-h-48 font-mono text-xs"
+            value={paste.text}
+            onChange={(e) => setPaste({ ...paste, text: e.target.value })}
+            placeholder={"Knitted fabric 100% polyester\t6006.32\t12,500\tYDS\t1.85"}
+          />
+        </Modal>
+      )}
+    </Section>
+  );
+}

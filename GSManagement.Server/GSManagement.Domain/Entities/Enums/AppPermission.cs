@@ -29,5 +29,17 @@ public enum AppPermission
 
     // Role: choose which roles a user holds (separate from viewing/editing roles).
     AssignRole,
+
+    // Shipments (import/export jobs). Operators work the jobs of their own clients;
+    // ApproveShipment does manager review, closing and overrides; BillShipment does the
+    // accounting stages.
+    ViewShipment, CreateShipment, UpdateShipment, DeleteShipment, ApproveShipment, BillShipment,
+
+    // Accounting: the monthly ledger, client billing, receipts and broker payments.
+    // ViewAccounting reads them; ManageAccounting issues and voids documents and records payments.
+    ViewAccounting, ManageAccounting,
+
+    // Customs setup: company details, exchange rates and customs ports.
+    ManageSettings,
 }
 

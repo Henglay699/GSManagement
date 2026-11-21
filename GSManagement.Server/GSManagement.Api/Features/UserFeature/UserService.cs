@@ -54,6 +54,9 @@ public class UserService(
         int pageSize,
         string? searchTerm, CancellationToken ct)
     {
+        // Missing or bad paging values (e.g. no ?pageNumber) fall back to the first page.
+        pageNumber = Math.Max(1, pageNumber);
+        pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 200);
 
         var query = _context.Users.AsNoTracking();
 

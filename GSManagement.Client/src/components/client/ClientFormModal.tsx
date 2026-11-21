@@ -30,6 +30,8 @@ const empty: SaveClientDto = {
   cdcValidUntil: "",
   notes: "",
   isActive: true,
+  addressKm: "",
+  commissionUsd: null,
 };
 
 // Add or edit a client (factory).
@@ -50,6 +52,8 @@ export default function ClientFormModal({ client, assignsToMe, canDeactivate, on
           cdcValidUntil: client.cdcValidUntil ?? "",
           notes: client.notes ?? "",
           isActive: client.isActive,
+          addressKm: client.addressKm ?? "",
+          commissionUsd: client.commissionUsd ?? null,
         }
       : empty,
   );
@@ -107,6 +111,20 @@ export default function ClientFormModal({ client, assignsToMe, canDeactivate, on
       width="lg"
       footer={
         <>
+          {/* In the footer so it doesn't make the form longer. */}
+          {client && canDeactivate && (
+            <label
+              className="mr-auto flex cursor-pointer items-center gap-2 text-xs text-fg-2"
+              title="Inactive clients are hidden from operators"
+            >
+              <input
+                type="checkbox"
+                checked={form.isActive}
+                onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))}
+              />
+              Active client
+            </label>
+          )}
           <button className="btn btn-secondary" onClick={onClose} disabled={saving}>
             Cancel
           </button>
@@ -133,24 +151,30 @@ export default function ClientFormModal({ client, assignsToMe, canDeactivate, on
           {field("phone", "Phone", { placeholder: "085 441 621" })}
           {field("email", "Email", { type: "email" })}
           {field("address", "Address", { span: true })}
+          {field("addressKm", "Address (Khmer, for the tax invoice)", { span: true })}
+          <div>
+            <label className="label" htmlFor="cl-cm">
+              CM per declaration (USD)
+            </label>
+            <input
+              id="cl-cm"
+              className="input"
+              type="number"
+              min={0}
+              step="0.01"
+              placeholder="Company default"
+              value={form.commissionUsd ?? ""}
+              onChange={(e) => setForm((f) => ({ ...f, commissionUsd: e.target.value === "" ? null : Number(e.target.value) }))}
+            />
+          </div>
           {field("cdcNo", "CDC master list no.", { placeholder: "QIP25021226-C01996" })}
           {field("cdcValidUntil", "CDC valid until", { type: "date" })}
           <div className="sm:col-span-2">
             <label className="label" htmlFor="cl-notes">
               Notes
             </label>
-            <textarea id="cl-notes" className="input" rows={3} value={form.notes ?? ""} onChange={set("notes")} />
+            <textarea id="cl-notes" className="input" rows={2} value={form.notes ?? ""} onChange={set("notes")} />
           </div>
-          {client && canDeactivate && (
-            <label className="flex items-center gap-2 text-xs text-fg-2 sm:col-span-2">
-              <input
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))}
-              />
-              Active (inactive clients are hidden from operators)
-            </label>
-          )}
         </div>
       </div>
     </Modal>

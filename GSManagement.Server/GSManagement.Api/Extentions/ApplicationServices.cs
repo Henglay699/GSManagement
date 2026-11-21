@@ -1,11 +1,14 @@
 using GSManagement.Api.Features.AttendanceFeature.Summary;
 using GSManagement.Api.Features.ClientFeature;
+using GSManagement.Api.Features.CustomsFeature;
 using GSManagement.Api.Features.ReportFeature;
 using GSManagement.Api.Features.AttendanceFeature;
 using GSManagement.Api.Features.AttendanceFeature.Admin;
 using GSManagement.Api.Features.AttendanceFeature.Employee;
 using GSManagement.Api.Features.Auth;
 using GSManagement.Api.Features.LeaveFeature;
+using GSManagement.Api.Features.NotificationFeature;
+using GSManagement.Api.Features.ShipmentFeature;
 using GSManagement.Api.Features.Permissionfeature;
 using GSManagement.Api.Features.Profile;
 using GSManagement.Api.Features.RoleFeature;
@@ -45,6 +48,13 @@ public static class ApplicationServices
         service.AddScoped<IEmployeeAttendanceService, EmployeeAttendanceService>();
         service.AddScoped<IShiftService, ShiftService>();
         service.AddScoped<IClientService, ClientService>();
+        service.AddScoped<ClientPaperService>();
+        service.AddScoped<ShipmentService>();
+        service.AddScoped<CargoService>();
+        service.AddScoped<CdcService>();
+        service.AddScoped<AccountingService>();
+        service.AddScoped<SettingsService>();
+        service.AddScoped<NotificationService>();
         service.AddScoped<ILeaveRequestService, LeaveRequestService>();
         service.AddScoped<LeaveNotifier>();
         service.AddScoped<AttendanceSummaryService>();

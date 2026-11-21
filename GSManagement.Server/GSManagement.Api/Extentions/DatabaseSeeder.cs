@@ -3,6 +3,7 @@ using GSManagement.Domain.Entities;
 using GSManagement.Domain.Entities.Enums;
 using Microsoft.EntityFrameworkCore;
 using GSManagement.Api.Shared.Utils;
+using GSManagement.Api.Features.ShipmentFeature;
 
 namespace GSManagement.Api.Extentions;
 
@@ -119,6 +120,24 @@ public static class DatabaseSeeder
         await GrantAsync(context, OperationsManagerRole,
             AppPermission.ViewClient, AppPermission.CreateClient, AppPermission.UpdateClient,
             AppPermission.DeleteClient, AppPermission.ViewAllClients, AppPermission.AssignClient);
+
+        // 2d. Shipments. Operators work the jobs of their own clients; the Operations Manager
+        // reviews, closes and can override; accountants do the billing stages for every client.
+        await GrantAsync(context, "Operation",
+            AppPermission.ViewShipment, AppPermission.CreateShipment, AppPermission.UpdateShipment);
+        await GrantAsync(context, OperationsManagerRole,
+            AppPermission.ViewShipment, AppPermission.CreateShipment, AppPermission.UpdateShipment,
+            AppPermission.DeleteShipment, AppPermission.ApproveShipment);
+        await GrantAsync(context, "Accountant",
+            AppPermission.ViewShipment, AppPermission.BillShipment, AppPermission.ViewAllClients);
+
+        // 2e. Customs brokerage: accountants run the ledger, billing and receipts and keep the
+        // rates; the Operations Manager reads the ledger and keeps the customs ports.
+        await GrantAsync(context, "Accountant",
+            AppPermission.ViewAccounting, AppPermission.ManageAccounting, AppPermission.ManageSettings, AppPermission.ViewClient);
+        await GrantAsync(context, OperationsManagerRole, AppPermission.ViewAccounting, AppPermission.ManageSettings);
+        await SeedCustomsAsync(context);
+        await RefreshShipmentStagesAsync(context);
 
         // 3. Seed Users
         if (!await context.Users.AnyAsync())
@@ -239,6 +258,75 @@ public static class DatabaseSeeder
 
     public const string OperationsManagerRole = "Operations Manager";
 
+    /// <summary>
+    /// Shipments saved under the old hand-moved stages get their stage worked out from their
+    /// data once. Completed and cancelled ones keep their status.
+    /// </summary>
+    private static async Task RefreshShipmentStagesAsync(GSDbContext context)
+    {
+        var known = Stages.Keys(ShipmentDirection.Import).Concat(Stages.Keys(ShipmentDirection.Export))
+            .Select(k => k.Key).Append(Stages.Done).Append(Stages.Cancelled).ToList();
+        var old = await context.Shipments
+            .Where(s => !known.Contains(s.Stage))
+            .Include(s => s.CargoInvoices)
+            .Include(s => s.ContainerList)
+            .Include(s => s.Declarations)
+            .AsSplitQuery()
+            .ToListAsync();
+        foreach (var s in old)
+        {
+            if (s.Status == ShipmentStatus.Cancelled) s.Stage = Stages.Cancelled;
+            else if (s.Status == ShipmentStatus.Completed) s.Stage = Stages.Done;
+            else Stages.Refresh(s);
+        }
+        if (old.Count > 0) await context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// GS's company details (printed on invoices) and the customs port directory, the first time
+    /// only. When the company row is first made, JR Apparel gets its $0 commission.
+    /// </summary>
+    private static async Task SeedCustomsAsync(GSDbContext context)
+    {
+        if (!await context.CompanyProfiles.AnyAsync())
+        {
+            context.CompanyProfiles.Add(new CompanyProfile
+            {
+                NameEn = "GRATEFUL SOLUTIONS (CAMBODIA) CO., LTD.",
+                NameKm = "ក្រុមហ៊ុន ហ្គ្រេតហ្វ៊ូល សឹលូសិន (ខេមបូឌា) ឯ.ក",
+                VatTin = "K008-902404873",
+                AddressEn = "#7E0, Beton Street, Group 7, Tuol Thngan Village, Tuol Sangke II Sangkat, Russey Keo District, Phnom Penh, Cambodia.",
+                AddressKm = "# 7E0 ផ្លូវបេតុង ក្រុម 7 ភូមិទួលសង្កែ សង្កាត់ទួលសង្កែទី2 ខណ្ឌឬស្សីកែវ រាជធានីភ្នំពេញ",
+                Phone = "098 484 414",
+                BankName = "KB PRASAC BANK PLC",
+                BankAccountName = "GRATEFUL SOLUTIONS (CAMBODIA) CO.,LTD.",
+                BankAccountNo = "033 754 230 001",
+            });
+            var jr = await context.Clients.Where(c => c.Code == "JR" && c.CommissionUsd == null).ToListAsync();
+            foreach (var c in jr) c.CommissionUsd = 0;
+            await context.SaveChangesAsync();
+        }
+
+        if (!await context.CustomsPorts.AnyAsync())
+        {
+            (string Code, string Number, string Name)[] ports =
+            [
+                ("PNH01", "1", "Techo International Airport"),
+                ("PNH04", "4", "Phnom Penh Port"),
+                ("SHV11", "11", "Sihanoukville Port"),
+                ("SVR11", "11+", "Bavet International Border"),
+                ("SVR12", "12", "Prey Vor Border Checkpoint"),
+                ("PNH16", "16", "Royal Railway Dry Port"),
+                ("PNH19", "19", "Tecsrun Dry Port"),
+                ("PNH21", "21", "O'Lair Dry Port"),
+                ("PNH23", "23", "Union Dry Port"),
+                ("PNH25", "25", "HLH Dry Port"),
+            ];
+            context.CustomsPorts.AddRange(ports.Select(p => new CustomsPort { Code = p.Code, Number = p.Number, Name = p.Name }));
+            await context.SaveChangesAsync();
+        }
+    }
+
     /// <summary>Adds the permissions to the role (if the role exists) without removing any.</summary>
     private static async Task GrantAsync(GSDbContext context, string roleName, params AppPermission[] wanted)
     {
@@ -285,6 +373,16 @@ public static class DatabaseSeeder
 
             AppPermission.ViewShift or AppPermission.CreateShift or AppPermission.UpdateShift or AppPermission.DeleteShift
                 => PermissionModule.Shift,
+
+            AppPermission.ViewShipment or AppPermission.CreateShipment or AppPermission.UpdateShipment
+                or AppPermission.DeleteShipment or AppPermission.ApproveShipment or AppPermission.BillShipment
+                => PermissionModule.Shipment,
+
+            AppPermission.ViewAccounting or AppPermission.ManageAccounting
+                => PermissionModule.Accounting,
+
+            AppPermission.ManageSettings
+                => PermissionModule.Settings,
 
             _ => throw new ArgumentOutOfRangeException(nameof(permission), permission, "Unhandled permission enum value")
         };
@@ -359,6 +457,26 @@ public static class DatabaseSeeder
             => "Can " + nameof(AppPermission.UpdateShift),
         AppPermission.DeleteShift
             => "Can " + nameof(AppPermission.DeleteShift),
+
+        AppPermission.ViewShipment
+            => "Can see shipments of their clients",
+        AppPermission.CreateShipment
+            => "Can open new shipments",
+        AppPermission.UpdateShipment
+            => "Can edit shipments and complete operations stages",
+        AppPermission.DeleteShipment
+            => "Can cancel shipments",
+        AppPermission.ApproveShipment
+            => "Can review, close and override shipment stages",
+        AppPermission.BillShipment
+            => "Can complete the accounting stages of shipments",
+
+        AppPermission.ViewAccounting
+            => "Can see the ledger, client billing and receipts",
+        AppPermission.ManageAccounting
+            => "Can issue and void invoices and record payments",
+        AppPermission.ManageSettings
+            => "Can edit company details, exchange rates and ports",
 
         _ => throw new ArgumentOutOfRangeException(nameof(permission), permission, "Unhandled permission enum value")
     };

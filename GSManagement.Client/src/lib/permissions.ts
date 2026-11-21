@@ -1,5 +1,3 @@
-import { paths } from "./paths";
-
 // The system admin role (Role.AdminRoleName on the backend). The server refuses
 // to delete or rename it, or to delete users who hold it.
 export const ADMIN_ROLE = "Admin";
@@ -43,20 +41,23 @@ export const Permission = {
   ViewAllClients: "ViewAllClients",
   // Choose who handles each client (Operations Manager).
   AssignClient: "AssignClient",
+
+  // Shipments (import/export jobs).
+  ViewShipment: "ViewShipment",
+  CreateShipment: "CreateShipment",
+  UpdateShipment: "UpdateShipment",
+  // Cancel a job.
+  DeleteShipment: "DeleteShipment",
+  // Manager review, closing jobs, moving on without every requirement.
+  ApproveShipment: "ApproveShipment",
+  // Accounting stages (local charges, billing).
+  BillShipment: "BillShipment",
+
+  // Accounting: read the ledger and billing / issue, void and record payments.
+  ViewAccounting: "ViewAccounting",
+  ManageAccounting: "ManageAccounting",
+  // Company details, exchange rates, customs ports.
+  ManageSettings: "ManageSettings",
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];
-
-// Landing pages in order of preference; "/" sends the user to the first one
-// they're allowed to open. HR/Admin land on the HR dashboard; everyone else
-// lands on their own clock-in page.
-export const homePages: { path: string; permission?: Permission }[] = [
-  { path: paths.dashboard, permission: Permission.ViewAttendance },
-  { path: paths.myToday },
-  { path: paths.users, permission: Permission.ViewUser },
-  { path: paths.attendance, permission: Permission.ViewAttendance },
-  { path: paths.leaveRequests, permission: Permission.ViewLeave },
-  { path: paths.roles, permission: Permission.ViewRole },
-  { path: paths.permissions, permission: Permission.ViewPermission },
-  { path: paths.shifts, permission: Permission.ViewShift },
-];

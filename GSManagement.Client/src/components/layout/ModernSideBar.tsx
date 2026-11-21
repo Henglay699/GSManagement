@@ -1,49 +1,17 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import {
-  Activity,
-  Bell,
-  Building2,
-  CalendarCheck,
-  CalendarOff,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock10Icon,
-  FileBarChart2,
-  History,
-  KeyRound,
-  LayoutDashboard,
-  Shield,
-  UserCheck,
-  Users,
-} from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 import logo from "../../assets/logo.png";
 import { useAuth } from "../../context/AuthContext";
 import { useLeaveNotifications } from "../../context/LeaveNotificationsContext";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ProfileMenu from "./ProfileMenu";
-import { paths } from "../../lib/paths";
+import WorkspaceSwitcher from "./WorkspaceSwitcher";
+import { useWorkspace } from "../../hooks/useWorkspace";
 import { Permission } from "../../lib/permissions";
-
-interface SubMenuItem {
-  text: string;
-  path: string;
-  icon: React.ReactNode;
-  badge?: string;
-  // Hidden unless the user has this permission; no permission = always shown.
-  permission?: Permission;
-}
-
-interface MenuItem {
-  text: string;
-  path?: string;
-  icon: React.ReactNode;
-  badge?: string;
-  permission?: Permission;
-  children?: SubMenuItem[];
-}
+import { isGroup, navFor, type BadgeKey, type NavLink, type WorkspaceKey } from "../../lib/workspaces";
+import { fetchMyWorkCount } from "../../services/shipmentService";
 
 interface SidebarItemProps {
   icon: React.ReactNode;
@@ -116,6 +84,7 @@ export default function ModernSideBar({
   onNavigate,
 }: ModernSideBarProps) {
   const { logout, hasPermission } = useAuth();
+  const { available, active, can } = useWorkspace();
   const { pendingCount } = useLeaveNotifications();
   const pendingBadge = pendingCount ? String(pendingCount) : undefined;
   const [collapsed, setCollapsed] = useState(false);
@@ -137,113 +106,30 @@ export default function ModernSideBar({
 
   const location = useLocation();
 
-  const allMenuItems: MenuItem[] = [
-    {
-      text: "Dashboard",
-      path: paths.dashboard,
-      icon: <LayoutDashboard size={20} />,
-      permission: Permission.ViewAttendance,
-    },
-    {
-      // Operators: their own clients. Operations Manager: every client and who handles it.
-      text: "Clients",
-      path: paths.clients,
-      icon: <Building2 size={20} />,
-      permission: Permission.ViewClient,
-    },
-    {
-      text: "Staff Attendance",
-      icon: <CalendarCheck size={20} />,
-      children: [
-        {
-          text: "Daily Attendance",
-          path: paths.attendance,
-          icon: <Activity size={18} />,
-          permission: Permission.ViewAttendance,
-        },
-        {
-          text: "Monthly Report",
-          path: paths.monthlyReport,
-          icon: <FileBarChart2 size={18} />,
-          permission: Permission.ViewAttendance,
-        },
-        {
-          text: "Shifts",
-          path: paths.shifts,
-          icon: <Clock10Icon size={18} />,
-          permission: Permission.ViewShift,
-        },
-      ],
-    },
-    {
-      text: "Leave Management",
-      icon: <CalendarOff size={20} />,
-      badge: pendingBadge,
-      children: [
-        {
-          text: "Leave Requests",
-          path: paths.leaveRequests,
-          icon: <Bell size={18} />,
-          badge: pendingBadge,
-          permission: Permission.ViewLeave,
-        },
-        {
-          text: "Leave History",
-          path: paths.leaveHistory,
-          icon: <History size={18} />,
-          permission: Permission.ViewLeave,
-        },
-      ],
-    },
-    {
-      text: "User Management",
-      icon: <Users size={20} />,
-      children: [
-        {
-          text: "Users",
-          path: paths.users,
-          icon: <UserCheck size={18} />,
-          permission: Permission.ViewUser,
-        },
-        {
-          text: "Roles",
-          path: paths.roles,
-          icon: <Shield size={18} />,
-          permission: Permission.ViewRole,
-        },
-        {
-          text: "Permissions",
-          path: paths.permissions,
-          icon: <KeyRound size={18} />,
-          permission: Permission.ViewPermission,
-        },
-      ],
-    },
-  ];
+  // Jobs waiting on me, refreshed as the user moves around (a stage change elsewhere shows up
+  // on the next navigation).
+  const canSeeShipments = hasPermission(Permission.ViewShipment);
+  const [waiting, setWaiting] = useState<number | null>(null);
+  useEffect(() => {
+    if (!canSeeShipments) return;
+    fetchMyWorkCount().then(setWaiting, () => {});
+  }, [canSeeShipments, location.pathname]);
 
-  const allowed = (item: { permission?: Permission }) =>
-    !item.permission || hasPermission(item.permission);
-
-  // Drop items the user can't open, and groups left with no children.
-  const menuItems = allMenuItems
-    .filter(allowed)
-    .map((item) =>
-      item.children
-        ? { ...item, children: item.children.filter(allowed) }
-        : item,
-    )
-    .filter((item) => !item.children || item.children.length > 0);
+  const badges: Record<BadgeKey, string | undefined> = { waiting: waiting ? String(waiting) : undefined, leave: pendingBadge };
+  // What's waiting in each workspace, for the switcher.
+  const counts: Partial<Record<WorkspaceKey, number>> = { operations: waiting ?? 0, hr: pendingCount ?? 0 };
+  const menu = navFor(active, can);
 
   // "/users" is active on "/users" and on sub-pages like "/users/5/edit".
   const matches = (path: string) =>
     location.pathname === path || location.pathname.startsWith(`${path}/`);
 
-  // Among siblings, only the most specific match is active, so "/me/attendance"
-  // doesn't also light up a shorter path in the same group.
-  const activeChildPath = (children: SubMenuItem[]) =>
-    children
-      .filter((child) => matches(child.path))
-      .sort((a, b) => b.path.length - a.path.length)[0]?.path;
+  // Only the most specific matching page in the menu is lit, so "/accounting/billing"
+  // doesn't also light the workspace's "/accounting" overview.
+  const links = menu.flatMap((e) => (isGroup(e) ? e.children : [e]));
+  const activePath = links
+    .filter((l: NavLink) => (l.exact ? location.pathname === l.path : matches(l.path)))
+    .sort((x, y) => y.path.length - x.path.length)[0]?.path;
 
   return (
     <>
@@ -288,12 +174,18 @@ export default function ModernSideBar({
           </button>
         </div>
 
-        {/* 2. Scrollable Navigation Area */}
+        {/* 2. Workspace switcher */}
+        <div className="pt-3 shrink-0">
+          <WorkspaceSwitcher available={available} active={active} can={can} counts={counts} collapsed={collapsed} onNavigate={onNavigate} />
+        </div>
+
+        {/* 3. The workspace's menu */}
         <nav className="flex-1 overflow-y-auto min-h-0 my-3 space-y-1 pr-1 text-slate-600 dark:text-zinc-400 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-zinc-700 [&::-webkit-scrollbar-thumb]:rounded-full">
-          {menuItems.map((item) => {
-            if (item.children) {
-              const activePath = activeChildPath(item.children);
-              const isOpen = openSubmenus[item.text] ?? !!activePath;
+          {menu.map((item) => {
+            if (isGroup(item)) {
+              const groupActive = item.children.some((c) => c.path === activePath);
+              const groupBadge = item.children.map((c) => (c.badge ? badges[c.badge] : undefined)).find(Boolean);
+              const isOpen = openSubmenus[item.text] ?? true;
               return (
                 <div key={item.text} className="space-y-1">
                   <button
@@ -304,16 +196,16 @@ export default function ModernSideBar({
                     className={`relative w-full flex items-center py-2 rounded-xl cursor-pointer transition-all duration-200 group ${
                       collapsed ? "justify-center px-0" : "px-3 gap-3"
                     } ${
-                      activePath
+                      groupActive
                         ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-semibold"
                         : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800/70 hover:text-slate-900 dark:hover:text-zinc-100"
                     }`}
                   >
                     <div className="relative text-xl flex items-center justify-center shrink-0">
                       {item.icon}
-                      {collapsed && item.badge && (
+                      {collapsed && groupBadge && (
                         <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-4 text-center">
-                          {item.badge}
+                          {groupBadge}
                         </span>
                       )}
                     </div>
@@ -324,14 +216,14 @@ export default function ModernSideBar({
                           {item.text}
                         </span>
                         {/* When open, the child item shows the count instead. */}
-                        {item.badge && !isOpen && (
+                        {groupBadge && !isOpen && (
                           <span className="ml-auto text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-500 text-white">
-                            {item.badge}
+                            {groupBadge}
                           </span>
                         )}
                         <ChevronDown
                           size={16}
-                          className={`${item.badge && !isOpen ? "" : "ml-auto"} transition-transform duration-200 ${
+                          className={`${groupBadge && !isOpen ? "" : "ml-auto"} transition-transform duration-200 ${
                             isOpen ? "rotate-180" : ""
                           }`}
                         />
@@ -354,7 +246,7 @@ export default function ModernSideBar({
                           text={child.text}
                           to={child.path}
                           active={child.path === activePath}
-                          badge={child.badge}
+                          badge={child.badge ? badges[child.badge] : undefined}
                           collapsed={false}
                           onNavigate={onNavigate}
                         />
@@ -370,9 +262,9 @@ export default function ModernSideBar({
                 key={item.text}
                 icon={item.icon}
                 text={item.text}
-                to={item.path!}
-                badge={item.badge}
-                active={matches(item.path!)}
+                to={item.path}
+                badge={item.badge ? badges[item.badge] : undefined}
+                active={item.path === activePath}
                 collapsed={collapsed}
                 onNavigate={onNavigate}
               />
@@ -380,7 +272,7 @@ export default function ModernSideBar({
           })}
         </nav>
 
-        {/* 3. Footer Section (Fixed at bottom) */}
+        {/* 4. Footer Section (Fixed at bottom) */}
         <div className="border-t border-slate-100 dark:border-zinc-800 pt-3 shrink-0">
           {/* User Profile Info: opens the profile popup (my attendance, profile, log out) */}
           <ProfileMenu
