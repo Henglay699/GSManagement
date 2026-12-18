@@ -1,5 +1,5 @@
 import { DEFAULT_BROKER } from "./shipment";
-import type { ClearedBy, FreightMethod, LoadType, SaveShipmentDto, ShipmentDetail, ShipmentDirection, StageInfo } from "../types/shipment";
+import type { ClearedBy, FreightMethod, LoadType, PermitStatus, SaveShipmentDto, ShipmentDetail, ShipmentDirection, StageInfo } from "../types/shipment";
 
 // The shipment form's state (every input as text) and its conversions, kept apart from the
 // components. The stage rules mirror the API's Stages.cs so the Overview follows the form live.
@@ -84,7 +84,7 @@ export interface PlanForm {
   arriveFty: string;
   checkInDate: string;
   doDate: string;
-  permitDate: string;
+  permitStatus: string;
   authorizeDate: string;
   cutOffDate: string;
   airCutoffAt: string;
@@ -124,7 +124,7 @@ export function emptyForm(direction: ShipmentDirection, clientId = ""): PlanForm
     originCountry: "", destinationCountry: "", material: direction === "Export" ? "Garments & Apparel" : "", quantity: "",
     quantityUnit: direction === "Export" ? "CTNS" : "", cbm: "", clearancePortId: "", etdPort: "", bookingNo: "", hblNo: "",
     hblDate: "", vessel: "", voyageNo: "", flightNo: "", crd: "", etd: "", atd: "", eta: "", ata: "", arriveFty: "", checkInDate: "",
-    doDate: "", permitDate: "", authorizeDate: "", cutOffDate: "", airCutoffAt: "", cyCutoffAt: "", siCutoffAt: "", vgmCutoffAt: "",
+    doDate: "", permitStatus: "", authorizeDate: "", cutOffDate: "", airCutoffAt: "", cyCutoffAt: "", siCutoffAt: "", vgmCutoffAt: "",
     stuffingDate: "", thcHblNo: "", thcHblDate: "", thcHblAmount: "", coForm: "", coNumber: "", coStatus: "", notes: "",
     invoices: [blankInvoice()], containers: [blankContainer()], declarations: [blankDeclaration()],
   };
@@ -151,7 +151,7 @@ export function fromDetail(d: ShipmentDetail): PlanForm {
     quantityUnit: s(d.quantityUnit), cbm: s(d.cbm), clearancePortId: s(d.clearancePortId), etdPort: s(d.etdPort), bookingNo: s(d.bookingNo),
     hblNo: s(d.hblNo), hblDate: s(d.hblDate), vessel: s(d.vessel), voyageNo: s(d.voyageNo), flightNo: s(d.flightNo), crd: s(d.crd),
     etd: s(d.etd), atd: s(d.atd), eta: s(d.eta), ata: s(d.ata), arriveFty: s(d.arriveFty), checkInDate: s(d.checkInDate), doDate: s(d.doDate),
-    permitDate: s(d.permitDate), authorizeDate: s(d.authorizeDate), cutOffDate: s(d.cutOffDate), airCutoffAt: localDateTime(d.airCutoffAt),
+    permitStatus: s(d.permitStatus), authorizeDate: s(d.authorizeDate), cutOffDate: s(d.cutOffDate), airCutoffAt: localDateTime(d.airCutoffAt),
     cyCutoffAt: localDateTime(d.cyCutoffAt), siCutoffAt: localDateTime(d.siCutoffAt), vgmCutoffAt: localDateTime(d.vgmCutoffAt),
     stuffingDate: s(d.stuffingDate), thcHblNo: s(d.thcHblNo), thcHblDate: s(d.thcHblDate), thcHblAmount: s(d.thcHblAmount),
     coForm: s(d.coForm), coNumber: s(d.coNumber), coStatus: s(d.coStatus), notes: s(d.notes),
@@ -196,7 +196,7 @@ export function toDto(f: PlanForm): SaveShipmentDto {
     hblNo: str(f.hblNo), hblDate: str(f.hblDate), vessel: air ? null : str(f.vessel), voyageNo: air ? null : str(f.voyageNo),
     flightNo: air ? str(f.flightNo) : null, crd: str(f.crd), etd: str(f.etd), atd: str(f.atd), eta: str(f.eta), ata: str(f.ata),
     arriveFty: imp ? str(f.arriveFty) : null, checkInDate: air ? str(f.checkInDate) : null, doDate: imp ? str(f.doDate) : null,
-    permitDate: imp ? str(f.permitDate) : null, authorizeDate: imp ? str(f.authorizeDate) : null, cutOffDate: str(f.cutOffDate),
+    permitStatus: imp ? (str(f.permitStatus) as PermitStatus | null) : null, authorizeDate: imp ? str(f.authorizeDate) : null, cutOffDate: str(f.cutOffDate),
     airCutoffAt: !imp && air ? str(f.airCutoffAt) : null, cyCutoffAt: !imp && !air ? str(f.cyCutoffAt) : null,
     siCutoffAt: !imp && !air ? str(f.siCutoffAt) : null, vgmCutoffAt: !imp && !air ? str(f.vgmCutoffAt) : null,
     stuffingDate: !imp && !air ? str(f.stuffingDate) : null, thcHblNo: str(f.thcHblNo), thcHblDate: str(f.thcHblDate),
@@ -238,7 +238,7 @@ export function stagesOf(f: PlanForm): StageInfo[] {
     return [
       stage("HBL_RELEASE", "HBL Release", gap(has(f.hblDate), "hblDate", air ? "HAWB / MAWB date" : "HBL date")),
       stage("INVOICE_PL", "Invoice / PL", gap(invoices, "invoices", "Cargo invoice no.")),
-      stage("PERMIT", "Permit", gap(has(f.permitDate), "permitDate", "Permit date")),
+      stage("PERMIT", "Permit", gap(f.permitStatus === "Approved", "permitStatus", "Permit approved")),
       stage("ARRIVAL_DO", "Arrival & DO", [...gap(has(f.ata), "ata", "ATA"), ...gap(has(f.doDate), "doDate", "DO date")]),
       stage("AUTHORIZE", "Authorize", gap(has(f.authorizeDate), "authorizeDate", "Authorize date")),
       stage("CLEARANCE", "Clearance", gap(cleared, "declarations", decl)),
@@ -286,7 +286,7 @@ export const FIELD_TAB: Record<string, number> = {
   clientId: 0, shipperName: 0, consigneeName: 0, forwarderName: 0, brokerName: 0, originCountry: 0, destinationCountry: 0, material: 0,
   quantity: 0, quantityUnit: 0, cbm: 0, receivedDocumentDate: 0, incoterm: 0,
   invoices: 1,
-  bookingNo: 2, hblNo: 2, hblDate: 2, doDate: 2, permitDate: 2, authorizeDate: 2, eta: 2, ata: 2, arriveFty: 2, etd: 2, atd: 2, crd: 2,
+  bookingNo: 2, hblNo: 2, hblDate: 2, doDate: 2, permitStatus: 2, authorizeDate: 2, eta: 2, ata: 2, arriveFty: 2, etd: 2, atd: 2, crd: 2,
   vessel: 2, voyageNo: 2, containers: 2, checkInDate: 2, flightNo: 2, coForm: 2, coNumber: 2, coStatus: 2, cutOffDate: 2,
   clearancePortId: 3, declarations: 3, thcHblNo: 3, thcHblDate: 3, thcHblAmount: 3, notes: 3,
 };

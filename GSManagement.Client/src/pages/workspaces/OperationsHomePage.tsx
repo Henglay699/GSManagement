@@ -1,15 +1,12 @@
 import { useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowDownToLine, ArrowRight, ArrowUpFromLine, CheckCircle2, Clock, FileWarning, Inbox, Plus } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowRight, ArrowUpFromLine, CheckCircle2, Clock, FileWarning, Inbox } from "lucide-react";
 import Alert from "../../components/ui/Alert";
 import EmptyState from "../../components/ui/EmptyState";
-import PageHeader from "../../components/ui/PageHeader";
 import StatCard from "../../components/ui/StatCard";
 import JobRow from "../../components/shipment/JobRow";
-import { useAuth } from "../../context/AuthContext";
 import { useAsync } from "../../hooks/useAsync";
 import { paths } from "../../lib/paths";
-import { Permission } from "../../lib/permissions";
 import { fetchMyWork, fetchShipments } from "../../services/shipmentService";
 import type { PlansSummary, ShipmentDirection } from "../../types/shipment";
 
@@ -49,8 +46,6 @@ function DirectionPanel({ direction, summary, loading }: { direction: ShipmentDi
  * exception, what's waiting on me, and late arrivals or departures.
  */
 export default function OperationsHomePage() {
-  const { user, hasPermission } = useAuth();
-  const canCreate = hasPermission(Permission.CreateShipment);
   const imports = useAsync(useCallback(() => fetchShipments({ direction: "Import", pageSize: 1 }), []), "Could not load imports.");
   const exports = useAsync(useCallback(() => fetchShipments({ direction: "Export", pageSize: 1 }), []), "Could not load exports.");
   const exceptions = useAsync(useCallback(() => fetchShipments({ status: "Exception", pageSize: 6 }), []), "Could not load exceptions.");
@@ -62,22 +57,6 @@ export default function OperationsHomePage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-10">
-      <PageHeader
-        title="Operations"
-        description={`Hello ${user?.userName.split(" ").slice(-1)[0] ?? ""}. Here is where every shipment stands today.`}
-        actions={
-          canCreate && (
-            <>
-              <Link to={paths.newShipment("import")} className="btn btn-secondary">
-                <Plus size={15} /> New import
-              </Link>
-              <Link to={paths.newShipment("export")} className="btn btn-primary">
-                <Plus size={15} /> New export
-              </Link>
-            </>
-          )
-        }
-      />
       {error && <Alert>{error}</Alert>}
 
       <div className="grid gap-5 xl:grid-cols-2">

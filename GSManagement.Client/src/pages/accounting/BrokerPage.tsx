@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Landmark } from "lucide-react";
 import Alert from "../../components/ui/Alert";
+import { useToast } from "../../context/ToastContext";
 import EmptyState from "../../components/ui/EmptyState";
 import MonthPicker from "../../components/ui/MonthPicker";
 import PageHeader from "../../components/ui/PageHeader";
@@ -23,7 +24,7 @@ export default function BrokerPage() {
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [paidOn, setPaidOn] = useState(todayIso());
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const { year, month: m } = monthParts(month);
   const rows = useMemo(() => data.data?.rows ?? [], [data.data]);
@@ -37,7 +38,7 @@ export default function BrokerPage() {
     setError(null);
     try {
       const n = await payBroker([...picked], paid ? paidOn : null);
-      setNotice(paid ? `${n} clear fee${n === 1 ? "" : "s"} marked paid (${fmtMoney(pickedTotal)}).` : `${n} marked unpaid.`);
+      toast.success(paid ? `${n} clear fee${n === 1 ? "" : "s"} marked paid (${fmtMoney(pickedTotal)}).` : `${n} marked unpaid.`);
       setPicked(new Set());
       await data.reload();
     } catch (err) {
@@ -56,7 +57,6 @@ export default function BrokerPage() {
         description={`Clear fees the customs broker paid on our behalf for declarations invoiced in ${fmtMonth(month)}.`}
         actions={<MonthPicker year={year} month={m} onChange={(y, mm) => { setMonth(toMonth(y, mm)); setPicked(new Set()); }} />}
       />
-      {notice && <Alert tone="success">{notice}</Alert>}
       {(error || data.error) && <Alert>{error ?? data.error}</Alert>}
 
       <div className="grid grid-cols-3 gap-3">

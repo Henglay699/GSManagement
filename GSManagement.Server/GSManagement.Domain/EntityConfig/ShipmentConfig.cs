@@ -24,8 +24,6 @@ internal class ShipmentConfig : IEntityTypeConfiguration<Shipment>
         builder.Property(s => s.ConsigneeName).HasMaxLength(200);
         builder.Property(s => s.ForwarderName).HasMaxLength(120);
         builder.Property(s => s.BrokerName).HasMaxLength(120);
-        builder.Property(s => s.OriginCountry).HasMaxLength(2);
-        builder.Property(s => s.DestinationCountry).HasMaxLength(2);
         builder.Property(s => s.Material).HasMaxLength(80);
         builder.Property(s => s.Quantity).HasPrecision(14, 3);
         builder.Property(s => s.QuantityUnit).HasMaxLength(20);
@@ -35,7 +33,6 @@ internal class ShipmentConfig : IEntityTypeConfiguration<Shipment>
         builder.Property(s => s.Currency).HasMaxLength(3);
         builder.Property(s => s.CargoDescription).HasMaxLength(400);
 
-        builder.Property(s => s.EtdPort).HasMaxLength(100);
         builder.Property(s => s.BookingNo).HasMaxLength(60);
         builder.Property(s => s.HblNo).HasMaxLength(60);
         builder.Property(s => s.Vessel).HasMaxLength(100);
@@ -44,9 +41,6 @@ internal class ShipmentConfig : IEntityTypeConfiguration<Shipment>
         builder.Property(s => s.Containers).HasMaxLength(300);
         builder.Property(s => s.ThcHblNo).HasMaxLength(60);
         builder.Property(s => s.ThcHblAmount).HasPrecision(16, 2);
-        builder.Property(s => s.CoForm).HasMaxLength(20);
-        builder.Property(s => s.CoNumber).HasMaxLength(60);
-        builder.Property(s => s.CoStatus).HasMaxLength(20);
         builder.Property(s => s.DeclarationNo).HasMaxLength(200);
         builder.Property(s => s.Notes).HasMaxLength(2000);
 
@@ -59,7 +53,34 @@ internal class ShipmentConfig : IEntityTypeConfiguration<Shipment>
         builder.HasIndex(s => new { s.Direction, s.Status });
         builder.HasIndex(s => s.OwnerId);
         builder.HasIndex(s => s.Eta);
-        builder.HasIndex(s => s.Etd);
+
+        // Import-only and export-only fields live in their own 1:1 tables, keyed by ShipmentId
+        // and deleted with the shipment. Owned types load with the shipment (no Include needed).
+        builder.OwnsOne(s => s.Import, i =>
+        {
+            i.ToTable("ShipmentImportDetails");
+            i.WithOwner().HasForeignKey("ShipmentId");
+            i.Property<int>("ShipmentId");
+            i.HasKey("ShipmentId");
+            i.Property(x => x.OriginCountry).HasMaxLength(2);
+            i.Property(x => x.PermitStatus).HasConversion<string>().HasMaxLength(10);
+        });
+        builder.Navigation(s => s.Import).IsRequired(false);
+
+        builder.OwnsOne(s => s.Export, e =>
+        {
+            e.ToTable("ShipmentExportDetails");
+            e.WithOwner().HasForeignKey("ShipmentId");
+            e.Property<int>("ShipmentId");
+            e.HasKey("ShipmentId");
+            e.Property(x => x.DestinationCountry).HasMaxLength(2);
+            e.Property(x => x.EtdPort).HasMaxLength(100);
+            e.Property(x => x.CoForm).HasMaxLength(20);
+            e.Property(x => x.CoNumber).HasMaxLength(60);
+            e.Property(x => x.CoStatus).HasMaxLength(20);
+            e.HasIndex(x => x.Etd);
+        });
+        builder.Navigation(s => s.Export).IsRequired(false);
     }
 }
 

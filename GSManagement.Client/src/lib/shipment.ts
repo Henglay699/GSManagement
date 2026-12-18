@@ -5,6 +5,7 @@ import type {
   DocumentType,
   FreightMethod,
   LoadType,
+  PermitStatus,
   ShipmentDirection,
   ShipmentStatus,
 } from "../types/shipment";
@@ -26,6 +27,14 @@ export const CLEARED_BY: { value: ClearedBy; label: string }[] = [
   { value: "GS", label: "GS" },
   { value: "Forwarder", label: "Forwarder" },
   { value: "OtherBroker", label: "Other broker" },
+];
+/** Import permit statuses: the Permit stage is done once Approved. */
+export const PERMIT_STATUSES: { value: PermitStatus; label: string }[] = [
+  { value: "Submitted", label: "Submitted" },
+  { value: "Verifying", label: "Verifying" },
+  { value: "Reviewing", label: "Reviewing" },
+  { value: "Approved", label: "Approved" },
+  { value: "Rejected", label: "Rejected" },
 ];
 export const INCOTERMS: [string, string][] = [
   ["EXW", "Ex Works"], ["FCA", "Free Carrier"], ["CPT", "Carriage Paid To"], ["CIP", "Carriage and Insurance Paid To"],

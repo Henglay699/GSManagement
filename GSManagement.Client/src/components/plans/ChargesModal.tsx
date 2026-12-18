@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import Alert from "../ui/Alert";
+import { useToast } from "../../context/ToastContext";
 import DeclarationCard from "../customs/DeclarationCard";
 import { useAuth } from "../../context/AuthContext";
 import { getErrorMessage } from "../../lib/api";
@@ -28,7 +29,7 @@ export default function ChargesModal({
   const [data, setData] = useState<ShipmentCustoms | null>(null);
   const [lookups, setLookups] = useState<CustomsLookups | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [acc, setAcc] = useState({ billingDate: "", rate: "", cm: "" });
   const [busy, setBusy] = useState(false);
 
@@ -80,7 +81,7 @@ export default function ChargesModal({
           commission: Number(acc.cm) !== d.commission ? Number(acc.cm) : null,
         }),
       );
-      setNotice("Invoice date, rate and CM saved.");
+      toast.success("Invoice date, rate and CM saved.");
       onChanged();
     } catch (err) {
       setError(getErrorMessage(err, "Could not save."));
@@ -105,7 +106,6 @@ export default function ChargesModal({
           </button>
         </div>
 
-        {notice && <Alert tone="success">{notice}</Alert>}
         {error && <Alert>{error}</Alert>}
 
         {!data || !lookups ? (
@@ -156,7 +156,7 @@ export default function ChargesModal({
               onChanged={async (next, message) => {
                 if (next) setData(next);
                 else await load();
-                setNotice(message);
+                toast.success(message);
                 onChanged();
               }}
             />

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Save, Trash2 } from "lucide-react";
 import Alert from "../../components/ui/Alert";
+import { useToast } from "../../context/ToastContext";
 import Modal from "../../components/ui/Modal";
 import PageHeader from "../../components/ui/PageHeader";
 import { useAsync } from "../../hooks/useAsync";
@@ -17,7 +18,7 @@ export default function CustomsSettingsPage() {
   const [rate, setRate] = useState("");
   const [port, setPort] = useState<Partial<CustomsPort> | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- form follows the loaded data
@@ -28,7 +29,7 @@ export default function CustomsSettingsPage() {
     setError(null);
     try {
       await fn();
-      setNotice(message);
+      toast.success(message);
       await settings.reload();
       return true;
     } catch (err) {
@@ -59,7 +60,6 @@ export default function CustomsSettingsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <PageHeader title="Customs Setup" description="Printed on every invoice and receipt, and used to work out new declarations." />
-      {notice && <Alert tone="success">{notice}</Alert>}
       {error && <Alert>{error}</Alert>}
 
       <section className="card p-5">

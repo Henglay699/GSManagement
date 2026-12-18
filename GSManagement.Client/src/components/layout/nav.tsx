@@ -1,4 +1,5 @@
 import { paths } from "../../lib/paths";
+import { isGroup, type NavEntry } from "../../lib/workspaces";
 
 // Top-bar title for each page; the longest (most specific) matching prefix wins.
 const TITLES: [string, string][] = [
@@ -36,10 +37,32 @@ const TITLES: [string, string][] = [
   [paths.profile, "My Profile"],
 ];
 
+const under = (pathname: string, p: string) =>
+  pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`);
+
 /** Top-bar title for a path. */
 export function titleFor(pathname: string): string {
-  const match = TITLES.filter(
-    ([p]) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`),
-  ).sort((a, b) => b[0].length - a[0].length)[0];
+  const match = TITLES.filter(([p]) => under(pathname, p)).sort((a, b) => b[0].length - a[0].length)[0];
   return match?.[1] ?? "Grateful Solutions";
+}
+
+/**
+ * The top bar's breadcrumb, from the workspace's menu (as in the reference app):
+ * group › page › detail, e.g. /plans/12 → Shipping Plans › Import Plans › Shipment.
+ */
+export function crumbsFor(pathname: string, menu: NavEntry[]): string[] {
+  const entries = menu.flatMap((e) =>
+    isGroup(e)
+      ? e.children.map((c) => ({ link: c, trail: [e.text, c.text] }))
+      : [{ link: e, trail: [e.text] }],
+  );
+  const page = entries
+    .filter(({ link }) => (link.exact ? pathname === link.path : under(pathname, link.path)))
+    .sort((a, b) => b.link.path.length - a.link.path.length)[0];
+  const title = titleFor(pathname);
+  if (!page) return [title];
+  const trail = [...page.trail];
+  // Below a menu page (an editor, a detail page): add the page's own title.
+  if (pathname !== page.link.path && title !== trail[trail.length - 1]) trail.push(title);
+  return trail;
 }

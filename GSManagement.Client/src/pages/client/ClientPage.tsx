@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import Alert from "../../components/ui/Alert";
+import { useToast } from "../../context/ToastContext";
 import Avatar from "../../components/ui/Avatar";
 import EmptyState from "../../components/ui/EmptyState";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -78,7 +79,7 @@ export default function ClientPage() {
   const [assigning, setAssigning] = useState<Client | null>(null);
   const [deactivating, setDeactivating] = useState<Client | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
 
   const list = useAsync(
     useCallback(
@@ -118,7 +119,7 @@ export default function ClientPage() {
     setBusy(true);
     try {
       await deactivateClient(deactivating.id);
-      setNotice(`${deactivating.companyName} was deactivated.`);
+      toast.success(`${deactivating.companyName} was deactivated.`);
       refresh();
     } catch (err) {
       list.setError(getErrorMessage(err, "Could not deactivate the client."));
@@ -154,7 +155,6 @@ export default function ClientPage() {
         }
       />
 
-      {notice && <Alert tone="success">{notice}</Alert>}
 
       {/* Workload: managers see how clients are spread across operators. */}
       {seeAll && workload.length > 0 && (
@@ -387,7 +387,7 @@ export default function ClientPage() {
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);
-            setNotice(editing === "new" ? `${saved.companyName} was added.` : `${saved.companyName} was saved.`);
+            toast.success(editing === "new" ? `${saved.companyName} was added.` : `${saved.companyName} was saved.`);
             refresh();
             // A manager's new client still needs an operator.
             if (editing === "new" && canAssign && saved.operators.length === 0) setAssigning(saved);
@@ -402,7 +402,7 @@ export default function ClientPage() {
           onSaved={(saved) => {
             setAssigning(null);
             const primary = saved.operators.find((o) => o.isPrimary);
-            setNotice(
+            toast.success(
               primary
                 ? `${primary.userName} now handles ${saved.companyName}.`
                 : `${saved.companyName} has no primary operator.`,

@@ -15,7 +15,15 @@ public static partial class OfficialExchangeRateHelper
 {
     private const string Url = "https://www.nbc.gov.kh/english/economic_research/exchange_rate.php";
 
-    private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
+    // The NBC site answers 403 Forbidden to a request without a browser-like User-Agent.
+    private static readonly HttpClient _httpClient = CreateClient();
+
+    private static HttpClient CreateClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) GSManagement/1.0");
+        return client;
+    }
 
     // Rates by date. A miss is cached too (null), so a page without a rate isn't asked again.
     private static readonly ConcurrentDictionary<DateOnly, decimal?> _cache = new();

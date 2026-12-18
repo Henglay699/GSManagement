@@ -76,7 +76,7 @@ public class ShipmentService(
             var toAt = to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             q = q.Where(s => s.Direction == ShipmentDirection.Import
                 ? (s.Eta != null ? s.Eta >= from && s.Eta <= to : s.CreatedAt >= fromAt && s.CreatedAt < toAt)
-                : (s.Etd != null ? s.Etd >= from && s.Etd <= to : s.CreatedAt >= fromAt && s.CreatedAt < toAt));
+                : (s.Export!.Etd != null ? s.Export!.Etd >= from && s.Export!.Etd <= to : s.CreatedAt >= fromAt && s.CreatedAt < toAt));
         }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -106,7 +106,7 @@ public class ShipmentService(
 
         var total = await q.CountAsync(ct);
         var ids = await q
-            .OrderByDescending(s => s.Direction == ShipmentDirection.Import ? s.Eta ?? s.Etd : s.Etd ?? s.Eta)
+            .OrderByDescending(s => s.Direction == ShipmentDirection.Import ? s.Eta : s.Export!.Etd ?? s.Eta)
             .ThenByDescending(s => s.Id)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
@@ -172,7 +172,7 @@ public class ShipmentService(
         return new ShipmentSuggestionsDto(
             await Distinct(q.Select(s => s.ConsigneeName)), await Distinct(q.Select(s => s.ForwarderName)),
             await Distinct(q.Select(s => s.ShipperName)), await Distinct(q.Select(s => s.BrokerName)),
-            await Distinct(q.Select(s => s.Material)), await Distinct(q.Select(s => s.EtdPort)));
+            await Distinct(q.Select(s => s.Material)), await Distinct(q.Select(s => s.Export!.EtdPort)));
     }
 
     /* =================================== Create / save =================================== */
@@ -362,14 +362,11 @@ public class ShipmentService(
         s.ConsigneeName = Clean(dto.ConsigneeName);
         s.ForwarderName = Clean(dto.ForwarderName);
         s.BrokerName = Clean(dto.BrokerName);
-        s.OriginCountry = Clean(dto.OriginCountry)?.ToUpperInvariant();
-        s.DestinationCountry = Clean(dto.DestinationCountry)?.ToUpperInvariant();
         s.Material = Clean(dto.Material);
         s.Quantity = dto.Quantity;
         s.QuantityUnit = Clean(dto.QuantityUnit)?.ToUpperInvariant();
         s.Cbm = dto.Cbm;
         s.ClearancePortId = dto.ClearancePortId;
-        s.EtdPort = Clean(dto.EtdPort);
         s.BookingNo = Clean(dto.BookingNo)?.ToUpperInvariant();
         s.HblNo = Clean(dto.HblNo)?.ToUpperInvariant();
         s.HblDate = dto.HblDate;
@@ -377,29 +374,43 @@ public class ShipmentService(
         s.Vessel = air ? null : Clean(dto.Vessel)?.ToUpperInvariant();
         s.VoyageNo = air ? null : Clean(dto.VoyageNo)?.ToUpperInvariant();
         s.FlightNo = air ? Clean(dto.FlightNo)?.ToUpperInvariant() : null;
-        s.Crd = dto.Crd;
-        s.Etd = dto.Etd;
-        s.Atd = dto.Atd;
         s.Eta = dto.Eta;
-        s.Ata = dto.Ata;
-        var imp = s.Direction == ShipmentDirection.Import;
-        s.ArriveFty = imp ? dto.ArriveFty : null;
-        s.CheckInDate = air ? dto.CheckInDate : null;
-        s.DoDate = imp ? dto.DoDate : null;
-        s.PermitDate = imp ? dto.PermitDate : null;
-        s.AuthorizeDate = imp ? dto.AuthorizeDate : null;
-        s.CutOffDate = dto.CutOffDate;
-        s.AirCutoffAt = !imp && air ? Utc(dto.AirCutoffAt) : null;
-        s.CyCutoffAt = !imp && !air ? Utc(dto.CyCutoffAt) : null;
-        s.SiCutoffAt = !imp && !air ? Utc(dto.SiCutoffAt) : null;
-        s.VgmCutoffAt = !imp && !air ? Utc(dto.VgmCutoffAt) : null;
-        s.StuffingDate = !imp && !air ? dto.StuffingDate : null;
+
+        // Direction-only fields go to the shipment's import or export detail row (one or the other).
+        if (s.Direction == ShipmentDirection.Import)
+        {
+            s.Export = null;
+            var importDetail = s.Import ??= new ShipmentImportDetail();
+            importDetail.OriginCountry = Clean(dto.OriginCountry)?.ToUpperInvariant();
+            importDetail.Ata = dto.Ata;
+            importDetail.ArriveFty = dto.ArriveFty;
+            importDetail.DoDate = dto.DoDate;
+            importDetail.PermitStatus = dto.PermitStatus;
+            importDetail.AuthorizeDate = dto.AuthorizeDate;
+        }
+        else
+        {
+            s.Import = null;
+            var exportDetail = s.Export ??= new ShipmentExportDetail();
+            exportDetail.DestinationCountry = Clean(dto.DestinationCountry)?.ToUpperInvariant();
+            exportDetail.EtdPort = Clean(dto.EtdPort);
+            exportDetail.Crd = dto.Crd;
+            exportDetail.Etd = dto.Etd;
+            exportDetail.Atd = dto.Atd;
+            exportDetail.CheckInDate = air ? dto.CheckInDate : null;
+            exportDetail.CutOffDate = dto.CutOffDate;
+            exportDetail.AirCutoffAt = air ? Utc(dto.AirCutoffAt) : null;
+            exportDetail.CyCutoffAt = !air ? Utc(dto.CyCutoffAt) : null;
+            exportDetail.SiCutoffAt = !air ? Utc(dto.SiCutoffAt) : null;
+            exportDetail.VgmCutoffAt = !air ? Utc(dto.VgmCutoffAt) : null;
+            exportDetail.StuffingDate = !air ? dto.StuffingDate : null;
+            exportDetail.CoForm = Clean(dto.CoForm)?.ToUpperInvariant();
+            exportDetail.CoNumber = Clean(dto.CoNumber)?.ToUpperInvariant();
+            exportDetail.CoStatus = Clean(dto.CoStatus);
+        }
         s.ThcHblNo = Clean(dto.ThcHblNo)?.ToUpperInvariant();
         s.ThcHblDate = dto.ThcHblDate;
         s.ThcHblAmount = dto.ThcHblAmount;
-        s.CoForm = imp ? null : Clean(dto.CoForm)?.ToUpperInvariant();
-        s.CoNumber = imp ? null : Clean(dto.CoNumber)?.ToUpperInvariant();
-        s.CoStatus = imp ? null : Clean(dto.CoStatus);
         s.Notes = Clean(dto.Notes);
 
         cargo.ApplyCargo(s, invoices, containers, over, viewer.UserId);
@@ -649,7 +660,7 @@ public class ShipmentService(
             .OrderBy(i => i.Direction == ShipmentDirection.Import ? i.Eta ?? DateOnly.MaxValue : i.Etd ?? DateOnly.MaxValue)
             .ToList();
         var toInvoice = completed.Select(s => ToRow(s, docs, viewer, onLeave)).OrderBy(i => i.ArriveFty ?? i.Atd).ToList();
-        var arriving = responsible.Count(x => x.s.Direction == ShipmentDirection.Import && x.s.Ata is null &&
+        var arriving = responsible.Count(x => x.s.Direction == ShipmentDirection.Import && x.s.Import?.Ata is null &&
                                               x.s.Eta >= today && x.s.Eta <= today.AddDays(3));
 
         // Colleagues on leave whose clients I back up.
@@ -711,10 +722,10 @@ public class ShipmentService(
         var expiringPapers = alerts.Count;
         foreach (var (s, _) in responsible)
         {
-            if (s.Direction == ShipmentDirection.Import && s.Eta < today && s.Ata is null)
+            if (s.Direction == ShipmentDirection.Import && s.Eta < today && s.Import?.Ata is null)
                 alerts.Add(new WorkAlertDto("late", $"ETA passed, no ATA · {s.JobNo}", $"{s.Client.CompanyName} · ETA {s.Eta:d MMM}. Confirm the arrival.", Link(s.Id), "warning"));
-            if (s.Direction == ShipmentDirection.Export && s.Etd < today && s.Atd is null)
-                alerts.Add(new WorkAlertDto("late", $"ETD passed, no ATD · {s.JobNo}", $"{s.Client.CompanyName} · ETD {s.Etd:d MMM}. Confirm the departure.", Link(s.Id), "warning"));
+            if (s.Direction == ShipmentDirection.Export && s.Export?.Etd < today && s.Export?.Atd is null)
+                alerts.Add(new WorkAlertDto("late", $"ETD passed, no ATD · {s.JobNo}", $"{s.Client.CompanyName} · ETD {s.Export?.Etd:d MMM}. Confirm the departure.", Link(s.Id), "warning"));
         }
 
         return new MyWorkDto(waiting, toInvoice, arriving, expiringPapers, covering,
@@ -812,15 +823,15 @@ public class ShipmentService(
             s.CargoInvoices.Where(i => i.InvoiceDate != null).Min(i => i.InvoiceDate),
             s.HblNo,
             s.ContainerList.OrderBy(c => c.Id).Select(c => new PlanContainerDto(c.ContainerNo, c.Size, c.LinerSeal, c.CustomsSeal)).ToList(),
-            s.Eta, s.Ata, s.Etd, s.Atd, s.ArriveFty,
+            s.Eta, s.Import?.Ata, s.Export?.Etd, s.Export?.Atd, s.Import?.ArriveFty,
             decls.Select(d => d.DeclarationNo).ToList(), decls.FirstOrDefault()?.DeclarationDate,
             s.ForwarderName, s.ClearancePort?.Code, s.ClearancePort?.Name,
             s.Quantity, s.QuantityUnit, s.ShipperName, s.ConsigneeName,
-            s.Direction == ShipmentDirection.Import ? s.OriginCountry : s.DestinationCountry,
-            s.BookingNo, s.Crd, s.ThcHblNo, s.ThcHblDate, s.ThcHblAmount, s.Vessel, s.VoyageNo, s.CoForm, s.CoNumber, s.CoStatus,
+            s.Direction == ShipmentDirection.Import ? s.Import?.OriginCountry : s.Export?.DestinationCountry,
+            s.BookingNo, s.Export?.Crd, s.ThcHblNo, s.ThcHblDate, s.ThcHblAmount, s.Vessel, s.VoyageNo, s.Export?.CoForm, s.Export?.CoNumber, s.Export?.CoStatus,
             lines.Sum(l => l.NetWeightKg), s.GrossWeightKg, s.Cbm,
             first?.PoNo, first?.StyleNo, first?.HsCode, lines.Sum(l => l.Quantity), lines.Sum(l => l.Ctns), first?.UnitPrice,
-            lines.Sum(l => l.Amount), first?.Description, s.EtdPort, s.Notes,
+            lines.Sum(l => l.Amount), first?.Description, s.Export?.EtdPort, s.Notes,
             Person(owner), covering, covering ? owner!.UserName : null, s.StageChangedAt);
     }
 
@@ -867,12 +878,12 @@ public class ShipmentService(
             s.ClientId, s.Client.CompanyName, s.Client.Code, hasCdc, s.Client.Email, s.Client.ContactName,
             s.Status, s.IsException, Stages.ClearanceOf(s), s.Stage, Stages.Label(s.Direction, s.Stage), s.StageChangedAt, stages,
             Person(owner), Person(backup), operators,
-            s.ShipperName, s.ConsigneeName, s.ForwarderName, s.BrokerName, s.OriginCountry, s.DestinationCountry, s.Material,
+            s.ShipperName, s.ConsigneeName, s.ForwarderName, s.BrokerName, s.Import?.OriginCountry, s.Export?.DestinationCountry, s.Material,
             s.Quantity, s.QuantityUnit, s.GrossWeightKg, s.Cbm, s.InvoiceValue, s.Currency,
-            s.ClearancePortId, s.ClearancePort?.Code, s.ClearancePort?.Name, s.EtdPort, s.BookingNo, s.HblNo, s.HblDate,
-            s.Vessel, s.VoyageNo, s.FlightNo, s.Crd, s.Etd, s.Atd, s.Eta, s.Ata, s.ArriveFty, s.CheckInDate, s.DoDate,
-            s.PermitDate, s.AuthorizeDate, s.CutOffDate, s.AirCutoffAt, s.CyCutoffAt, s.SiCutoffAt, s.VgmCutoffAt, s.StuffingDate,
-            s.ThcHblNo, s.ThcHblDate, s.ThcHblAmount, s.CoForm, s.CoNumber, s.CoStatus, s.Notes,
+            s.ClearancePortId, s.ClearancePort?.Code, s.ClearancePort?.Name, s.Export?.EtdPort, s.BookingNo, s.HblNo, s.HblDate,
+            s.Vessel, s.VoyageNo, s.FlightNo, s.Export?.Crd, s.Export?.Etd, s.Export?.Atd, s.Eta, s.Import?.Ata, s.Import?.ArriveFty, s.Export?.CheckInDate, s.Import?.DoDate,
+            s.Import?.PermitStatus, s.Import?.AuthorizeDate, s.Export?.CutOffDate, s.Export?.AirCutoffAt, s.Export?.CyCutoffAt, s.Export?.SiCutoffAt, s.Export?.VgmCutoffAt, s.Export?.StuffingDate,
+            s.ThcHblNo, s.ThcHblDate, s.ThcHblAmount, s.Export?.CoForm, s.Export?.CoNumber, s.Export?.CoStatus, s.Notes,
             s.CargoInvoices.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => CargoService.ToDto(i, imported, overriders)).ToList(),
             s.ContainerList.OrderBy(c => c.Id).Select(CargoService.ToDto).ToList(),
             declarations,
@@ -927,11 +938,11 @@ public class ShipmentService(
         ["HBL"] = $"{s.HblNo}|{s.HblDate}",
         ["booking"] = s.BookingNo,
         ["vessel"] = $"{s.Vessel}|{s.VoyageNo}|{s.FlightNo}",
-        ["schedule"] = $"{s.Etd}|{s.Atd}|{s.Eta}|{s.Ata}|{s.ArriveFty}|{s.Crd}",
-        ["permit / DO / authorize"] = $"{s.PermitDate}|{s.DoDate}|{s.AuthorizeDate}",
+        ["schedule"] = $"{s.Export?.Etd}|{s.Export?.Atd}|{s.Eta}|{s.Import?.Ata}|{s.Import?.ArriveFty}|{s.Export?.Crd}",
+        ["permit / DO / authorize"] = $"{s.Import?.PermitStatus}|{s.Import?.DoDate}|{s.Import?.AuthorizeDate}",
         ["declarations"] = string.Join(",", s.Declarations.Select(d => $"{d.DeclarationNo}:{d.DeclarationDate}")),
         ["invoice / THC"] = $"{s.ThcHblNo}|{s.ThcHblDate}|{s.ThcHblAmount}",
-        ["CO"] = $"{s.CoForm}|{s.CoNumber}|{s.CoStatus}",
+        ["CO"] = $"{s.Export?.CoForm}|{s.Export?.CoNumber}|{s.Export?.CoStatus}",
         ["exception"] = s.IsException.ToString(),
         ["remark"] = s.Notes,
     };

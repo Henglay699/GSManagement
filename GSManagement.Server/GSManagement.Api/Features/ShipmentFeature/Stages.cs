@@ -36,24 +36,26 @@ public static class Stages
         var invoices = s.CargoInvoices.Any(i => Has(i.InvoiceNo));
         var cleared = Cleared(s);
         const string declLabel = "Customs declaration no. and date";
+        var imp = s.Import;
+        var exp = s.Export;
 
         if (s.Direction == ShipmentDirection.Import)
             return
             [
                 Stage("HBL_RELEASE", "HBL Release", Gap(s.HblDate is not null, "hblDate", air ? "HAWB / MAWB date" : "HBL date")),
                 Stage("INVOICE_PL", "Invoice / PL", Gap(invoices, "invoices", "Cargo invoice no.")),
-                Stage("PERMIT", "Permit", Gap(s.PermitDate is not null, "permitDate", "Permit date")),
-                Stage("ARRIVAL_DO", "Arrival & DO", [.. Gap(s.Ata is not null, "ata", "ATA"), .. Gap(s.DoDate is not null, "doDate", "DO date")]),
-                Stage("AUTHORIZE", "Authorize", Gap(s.AuthorizeDate is not null, "authorizeDate", "Authorize date")),
+                Stage("PERMIT", "Permit", Gap(imp?.PermitStatus == PermitStatus.Approved, "permitStatus", "Permit approved")),
+                Stage("ARRIVAL_DO", "Arrival & DO", [.. Gap(imp?.Ata is not null, "ata", "ATA"), .. Gap(imp?.DoDate is not null, "doDate", "DO date")]),
+                Stage("AUTHORIZE", "Authorize", Gap(imp?.AuthorizeDate is not null, "authorizeDate", "Authorize date")),
                 Stage("CLEARANCE", "Clearance", Gap(cleared, "declarations", declLabel)),
-                Stage("DELIVERY", "Delivery", Gap(s.ArriveFty is not null, "arriveFty", "Arrive FTY date")),
+                Stage("DELIVERY", "Delivery", Gap(imp?.ArriveFty is not null, "arriveFty", "Arrive FTY date")),
             ];
 
         var containerReady = air
-            ? s.CheckInDate is not null
+            ? exp?.CheckInDate is not null
             : s.ContainerList.Any(c => Has(c.ContainerNo) && (Has(c.LinerSeal) || Has(c.CustomsSeal)));
         var charged = Has(s.ThcHblNo) || s.ThcHblDate is not null || s.ThcHblAmount > 0;
-        var coDone = Has(s.CoNumber) || string.Equals(s.CoStatus?.Trim(), "Approved", StringComparison.OrdinalIgnoreCase);
+        var coDone = Has(exp?.CoNumber) || string.Equals(exp?.CoStatus?.Trim(), "Approved", StringComparison.OrdinalIgnoreCase);
         return
         [
             Stage("BOOKING", "Booking", Gap(Has(s.BookingNo), "bookingNo", air ? "MAWB no." : "Booking no.")),
@@ -62,7 +64,7 @@ public static class Stages
                 ? Gap(containerReady, "checkInDate", "Check-in date")
                 : Gap(containerReady, "containers", "Container no. with a liner or customs seal")),
             Stage("CLEARANCE", "Clearance", Gap(cleared, "declarations", declLabel)),
-            Stage("DEPARTURE", "Departure", Gap(s.Atd is not null, "atd", "ATD")),
+            Stage("DEPARTURE", "Departure", Gap(exp?.Atd is not null, "atd", "ATD")),
             Stage("BL_RELEASE", "BL Release", Gap(s.HblDate is not null, "hblDate", air ? "HAWB / MAWB date" : "BL date")),
             Stage("INVOICE_CHARGE", "Invoice Charge", Gap(charged, "thcHblNo", "Invoice / THC no., date or amount")),
             Stage("CO", "CO", Gap(coDone, "coNumber", "CO number (or CO status Approved)")),
@@ -73,7 +75,7 @@ public static class Stages
     {
         if (s.Status == ShipmentStatus.Cancelled) return ShipmentStatus.Cancelled;
         if (s.IsException) return ShipmentStatus.Exception;
-        var complete = s.Direction == ShipmentDirection.Import ? s.ArriveFty is not null : s.Atd is not null;
+        var complete = s.Direction == ShipmentDirection.Import ? s.Import?.ArriveFty is not null : s.Export?.Atd is not null;
         if (complete) return ShipmentStatus.Completed;
         return s.Declarations.Count > 0 ? ShipmentStatus.InProgress : ShipmentStatus.Pending;
     }

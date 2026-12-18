@@ -18,4 +18,13 @@ export const COUNTRIES: { code: string; name: string }[] = CODES.split(" ")
   .map((code) => ({ code, name: names?.of(code) ?? code }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-export const countryName = (code?: string | null) => (code ? (names?.of(code) ?? code) : "");
+/** Name for an ISO code; any other text (a port name, "Cambodia") is returned as is. */
+export const countryName = (code?: string | null) => {
+  if (!code) return "";
+  if (!/^[A-Za-z]{2}$/.test(code)) return code;
+  try {
+    return names?.of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+};

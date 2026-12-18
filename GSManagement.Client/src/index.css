@@ -76,6 +76,20 @@
 
 @theme {
   --font-sans: 'GS Khmer', 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica', sans-serif;
+
+  /* Zinc is only used for dark mode here (dark:bg-zinc-900…). Re-mapped to the reference app's
+     navy dark theme (tokens.css), so every page's dark mode matches the shell. */
+  --color-zinc-50: #f8fafc;
+  --color-zinc-100: #f8fafc;
+  --color-zinc-200: #e2e8f0;
+  --color-zinc-300: #cbd5e1;
+  --color-zinc-400: #94a3b8;
+  --color-zinc-500: #64748b;
+  --color-zinc-600: #3d5672;
+  --color-zinc-700: #2a435c;
+  --color-zinc-800: #1c2e3f;
+  --color-zinc-900: #0e1720;
+  --color-zinc-950: #070d12;
 }
 
 html,
@@ -102,54 +116,80 @@ textarea {
 }
 
 body {
-  background-color: #f8fafc; /* slate-50 */
-}
-.dark body {
-  background-color: #0b0c0e;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
-/* Theme tokens in the app's original colours (slate + indigo, zinc in dark mode).
-   Pages use them as bg-surface, text-fg, border-line, etc. */
+/* Theme tokens, matched to the GS reference app (tokens.css there). Only the primary accent is
+   our own indigo. Pages use them as bg-surface, text-fg, border-line, etc.; the shell
+   (styles/shell.css) uses the reference names (--accent-primary, --bg-surface-elevated…). */
 :root {
-  --bg-canvas: #f8fafc;
+  --sidebar-w: 220px;
+  --topbar-h: 52px;
+
+  --accent: #4f46e5;
+  --accent-primary: #4f46e5;
+  --accent-primary-hover: #6366f1;
+  --accent-primary-soft: rgb(79 70 229 / 0.12);
+  --accent-on-primary: #ffffff;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+
+  --bg-canvas: #f4f7fb;
   --bg-surface: #ffffff;
-  --bg-elevated: #f8fafc;
+  --bg-elevated: #ffffff;
+  --bg-surface-elevated: #ffffff;
   --bg-subtle: #f1f5f9;
   --bg-inset: #f8fafc;
   --border-subtle: #e2e8f0;
   --border-strong: #cbd5e1;
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-tertiary: #64748b;
-  --accent: #4f46e5;
+  --text-tertiary: #5b6779;
 
-  --status-paid-bg: #ecfdf5;
+  --status-paid-bg: #d1fae5;
   --status-paid-fg: #047857;
-  --status-pending-bg: #fffbeb;
+  --status-pending-bg: #fef3c7;
   --status-pending-fg: #b45309;
-  --status-progress-bg: #f0f9ff;
-  --status-progress-fg: #0369a1;
+  --status-progress-bg: #dbeafe;
+  --status-progress-fg: #1d4ed8;
   --status-leave-bg: #f5f3ff;
   --status-leave-fg: #6d28d9;
-  --status-exception-bg: #fff1f2;
+  --status-exception-bg: #ffe4e6;
   --status-exception-fg: #be123c;
-  --status-completed-bg: #eef2ff;
+  --status-completed-bg: #e0e7ff;
   --status-completed-fg: #4338ca;
   --status-neutral-bg: #f1f5f9;
   --status-neutral-fg: #64748b;
+
+  --radius-xl: 12px;
+  --radius-lg: 10px;
+  --radius-md: 8px;
+  --radius-sm: 6px;
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 10px 24px -18px rgba(15, 23, 42, 0.22);
+
+  --font-main: 'GS Khmer', 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica', sans-serif;
+  color-scheme: light;
 }
 .dark {
-  --bg-canvas: #0b0c0e;
-  --bg-surface: #18181b;
-  --bg-elevated: #18181b;
-  --bg-subtle: #27272a;
-  --bg-inset: rgb(39 39 42 / 0.5);
-  --border-subtle: #27272a;
-  --border-strong: #3f3f46;
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-tertiary: #71717a;
   --accent: #818cf8;
+  --accent-primary: #818cf8;
+  --accent-primary-hover: #a5b4fc;
+  --accent-primary-soft: rgb(129 140 248 / 0.16);
+  --accent-on-primary: #0b1020;
+
+  --bg-canvas: #070d12;
+  --bg-surface: #0e1720;
+  --bg-elevated: #131f2b;
+  --bg-surface-elevated: #131f2b;
+  --bg-subtle: #172635;
+  --bg-inset: #091017;
+  --border-subtle: #1c2e3f;
+  --border-strong: #2a435c;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #64748b;
 
   --status-paid-bg: rgb(16 185 129 / 0.12);
   --status-paid-fg: #34d399;
@@ -161,10 +201,13 @@ body {
   --status-leave-fg: #a78bfa;
   --status-exception-bg: rgb(244 63 94 / 0.12);
   --status-exception-fg: #fb7185;
-  --status-completed-bg: rgb(99 102 241 / 0.14);
+  --status-completed-bg: rgb(129 140 248 / 0.14);
   --status-completed-fg: #a5b4fc;
-  --status-neutral-bg: #27272a;
-  --status-neutral-fg: #a1a1aa;
+  --status-neutral-bg: #172635;
+  --status-neutral-fg: #94a3b8;
+
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.18);
+  color-scheme: dark;
 }
 @theme inline {
   --color-canvas: var(--bg-canvas);
@@ -183,20 +226,21 @@ body {
 @layer components {
   /* Shared pieces for the attendance / report screens, in the app's original style. */
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900;
+    @apply rounded-xl border border-line bg-surface;
+    box-shadow: var(--shadow-card);
   }
   .card-header {
-    @apply flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-zinc-800;
+    @apply flex items-center justify-between gap-3 border-b border-line px-5 py-4;
   }
   .card-title {
-    @apply text-sm font-bold text-slate-900 dark:text-zinc-100;
+    @apply text-base font-semibold tracking-tight text-fg;
   }
   .section-label {
-    @apply text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500;
+    @apply text-[10.5px] font-semibold uppercase tracking-wide text-fg-3;
   }
 
   .btn {
-    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-[34px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-sm {
     @apply h-8 px-3;
@@ -205,26 +249,30 @@ body {
     @apply h-11 px-6 text-sm;
   }
   .btn-primary {
-    @apply bg-indigo-600 text-white shadow-sm hover:bg-indigo-500;
+    background: var(--accent-primary);
+    color: var(--accent-on-primary);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-primary-hover);
   }
   .btn-secondary {
-    @apply border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800;
+    @apply border border-line bg-surface text-fg-2 hover:border-line-strong hover:text-fg;
   }
   .btn-ghost {
-    @apply text-slate-600 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-800;
+    @apply text-fg-2 hover:bg-subtle hover:text-fg;
   }
   .btn-danger {
     @apply bg-rose-600 text-white shadow-sm hover:bg-rose-500;
   }
   .btn-icon {
-    @apply inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800;
+    @apply inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-line bg-surface text-fg-2 hover:border-line-strong hover:text-fg disabled:opacity-40;
   }
 
   .label {
-    @apply mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-400;
+    @apply mb-1 block text-xs font-semibold text-fg-2;
   }
   .input {
-    @apply h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:focus:border-indigo-400;
+    @apply h-[34px] w-full rounded-lg border border-line bg-surface px-3 text-[13px] text-fg outline-none hover:border-line-strong focus:border-accent;
   }
   textarea.input {
     @apply h-auto py-2;
@@ -244,16 +292,16 @@ body {
     @apply w-full border-collapse text-left text-xs;
   }
   .table thead th {
-    @apply sticky top-0 z-10 whitespace-nowrap border-b border-slate-200 bg-white px-4 py-3 font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400;
+    @apply sticky top-0 z-10 whitespace-nowrap border-b border-line bg-inset px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-fg-3;
   }
   .table tbody td {
-    @apply whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700 dark:border-zinc-800/60 dark:text-zinc-300;
+    @apply whitespace-nowrap border-b border-line px-4 py-3 text-[12.5px] text-fg;
   }
   .table tbody tr:last-child td {
     @apply border-b-0;
   }
   .table tbody tr {
-    @apply transition-colors hover:bg-slate-50/70 dark:hover:bg-zinc-800/40;
+    @apply transition-colors hover:bg-subtle;
   }
   .num {
     @apply text-right tabular-nums;
@@ -265,7 +313,7 @@ body {
 
   /* Status pill */
   .status-tag {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold;
   }
   .status-tag .dot {
     @apply h-1.5 w-1.5 rounded-full bg-current;
@@ -280,7 +328,8 @@ body {
 
   /* Number tile */
   .tile {
-    @apply flex min-w-0 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm dark:border-zinc-800 dark:bg-zinc-900;
+    @apply flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-surface p-4 text-left;
+    box-shadow: var(--shadow-card);
   }
   .tile .tile-label {
     @apply truncate text-xs text-slate-500 dark:text-zinc-400;
@@ -292,19 +341,20 @@ body {
     @apply truncate text-xs text-slate-400 dark:text-zinc-500;
   }
   .tile[data-tone='success'] .tile-value { color: var(--status-paid-fg); }
-  .tile[data-tone='brand'] .tile-value { color: var(--status-completed-fg); }
+  .tile[data-tone='brand'] .tile-value { color: var(--accent-primary); }
   .tile[data-tone='warning'] .tile-value { color: var(--status-pending-fg); }
   .tile[data-tone='danger'] .tile-value { color: var(--status-exception-fg); }
   .tile[data-tone='violet'] .tile-value { color: var(--status-leave-fg); }
   .tile.clickable {
-    @apply cursor-pointer transition-colors hover:border-slate-300 dark:hover:border-zinc-700;
+    @apply cursor-pointer transition-colors hover:border-line-strong;
   }
   .tile.clickable[aria-pressed='true'] {
-    @apply border-indigo-500 ring-1 ring-indigo-500 dark:border-indigo-400 dark:ring-indigo-400;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 1px var(--accent-primary);
   }
 
   .skeleton {
-    @apply animate-pulse rounded bg-slate-100 dark:bg-zinc-800;
+    @apply animate-pulse rounded bg-subtle;
   }
 }
 
@@ -664,4 +714,19 @@ body {
   .paper + .paper {
     break-before: page;
   }
+}
+
+/* Toast popups (context/ToastContext.tsx) */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(1.5rem); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes toast-bar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.toast-in { animation: toast-in 220ms ease-out; }
+.toast-bar { transform-origin: left; animation-name: toast-bar; animation-timing-function: linear; animation-fill-mode: forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .toast-in { animation: none; }
 }

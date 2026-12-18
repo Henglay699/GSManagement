@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ClipboardList, Download, Loader2, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import Alert from "../ui/Alert";
+import { useToast } from "../../context/ToastContext";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import EmptyState from "../ui/EmptyState";
 import Modal from "../ui/Modal";
@@ -33,7 +34,7 @@ export default function CdcPanel({ clientId }: { clientId: number }) {
     | { kind: "delete"; item: CdcItem }
     | null
   >(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
 
   const data = list.data;
@@ -59,13 +60,12 @@ export default function CdcPanel({ clientId }: { clientId: number }) {
   const active = data.items.filter((i) => i.isActive);
   const done = (message: string) => {
     setDialog(null);
-    setNotice(message);
+    toast.success(message);
     void list.reload();
   };
 
   return (
     <div className="space-y-4">
-      {notice && <Alert tone="success">{notice}</Alert>}
       {error && <Alert>{error}</Alert>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -359,9 +359,9 @@ public class AccountingService(GSDbContext context, ILogger<AccountingService> l
             d.Lines.OrderBy(l => l.LineNo).Select(l => new DocumentLineDto(l.LineNo, l.Description, l.Quantity, l.Unit, l.UnitPrice, l.Amount, l.Vatable, l.Mark)).ToList(),
             s is null ? null : new ShipmentPrintFactsDto(s.ShipperName, s.ConsigneeName, s.HblNo, s.BookingNo,
                 Join(s.Vessel, s.VoyageNo), s.Containers,
-                s.Direction == ShipmentDirection.Import ? s.OriginCountry : s.EtdPort ?? "Cambodia",
-                s.Direction == ShipmentDirection.Import ? s.ClearancePort?.Name ?? "Cambodia" : s.DestinationCountry,
-                s.Quantity, s.QuantityUnit, s.GrossWeightKg, s.Cbm, s.Etd, s.Eta)));
+                s.Direction == ShipmentDirection.Import ? s.Import?.OriginCountry : s.Export?.EtdPort ?? "Cambodia",
+                s.Direction == ShipmentDirection.Import ? s.ClearancePort?.Name ?? "Cambodia" : s.Export?.DestinationCountry,
+                s.Quantity, s.QuantityUnit, s.GrossWeightKg, s.Cbm, s.Export?.Etd, s.Eta)));
     }
 
     /* =================================== Receipts =================================== */

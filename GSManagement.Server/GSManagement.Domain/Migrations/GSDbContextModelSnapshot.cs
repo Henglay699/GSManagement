@@ -1259,21 +1259,6 @@ namespace GSManagement.Domain.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime?>("AirCutoffAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateOnly?>("ArriveFty")
-                        .HasColumnType("date");
-
-                    b.Property<DateOnly?>("Ata")
-                        .HasColumnType("date");
-
-                    b.Property<DateOnly?>("Atd")
-                        .HasColumnType("date");
-
-                    b.Property<DateOnly?>("AuthorizeDate")
-                        .HasColumnType("date");
-
                     b.Property<string>("BookingNo")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -1290,9 +1275,6 @@ namespace GSManagement.Domain.Migrations
                         .HasPrecision(12, 3)
                         .HasColumnType("numeric(12,3)");
 
-                    b.Property<DateOnly?>("CheckInDate")
-                        .HasColumnType("date");
-
                     b.Property<int?>("ClearancePortId")
                         .HasColumnType("integer");
 
@@ -1307,18 +1289,6 @@ namespace GSManagement.Domain.Migrations
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("CoForm")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<string>("CoNumber")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<string>("CoStatus")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
                     b.Property<string>("ConsigneeName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -1326,9 +1296,6 @@ namespace GSManagement.Domain.Migrations
                     b.Property<string>("Containers")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
-
-                    b.Property<DateOnly?>("Crd")
-                        .HasColumnType("date");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1340,37 +1307,17 @@ namespace GSManagement.Domain.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
-                    b.Property<DateOnly?>("CutOffDate")
-                        .HasColumnType("date");
-
-                    b.Property<DateTime?>("CyCutoffAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<string>("DeclarationNo")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
-
-                    b.Property<string>("DestinationCountry")
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)");
 
                     b.Property<string>("Direction")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
-                    b.Property<DateOnly?>("DoDate")
-                        .HasColumnType("date");
-
                     b.Property<DateOnly?>("Eta")
                         .HasColumnType("date");
-
-                    b.Property<DateOnly?>("Etd")
-                        .HasColumnType("date");
-
-                    b.Property<string>("EtdPort")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("FlightNo")
                         .HasMaxLength(40)
@@ -1425,15 +1372,8 @@ namespace GSManagement.Domain.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
-                    b.Property<string>("OriginCountry")
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)");
-
                     b.Property<int?>("OwnerId")
                         .HasColumnType("integer");
-
-                    b.Property<DateOnly?>("PermitDate")
-                        .HasColumnType("date");
 
                     b.Property<decimal?>("Quantity")
                         .HasPrecision(14, 3)
@@ -1450,9 +1390,6 @@ namespace GSManagement.Domain.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<DateTime?>("SiCutoffAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<string>("Stage")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -1465,9 +1402,6 @@ namespace GSManagement.Domain.Migrations
                         .IsRequired()
                         .HasMaxLength(15)
                         .HasColumnType("character varying(15)");
-
-                    b.Property<DateOnly?>("StuffingDate")
-                        .HasColumnType("date");
 
                     b.Property<decimal?>("ThcHblAmount")
                         .HasPrecision(16, 2)
@@ -1487,9 +1421,6 @@ namespace GSManagement.Domain.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<DateTime?>("VgmCutoffAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<string>("VoyageNo")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -1499,8 +1430,6 @@ namespace GSManagement.Domain.Migrations
                     b.HasIndex("ClearancePortId");
 
                     b.HasIndex("Eta");
-
-                    b.HasIndex("Etd");
 
                     b.HasIndex("JobNo")
                         .IsUnique();
@@ -1976,9 +1905,111 @@ namespace GSManagement.Domain.Migrations
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.OwnsOne("GSManagement.Domain.Entities.ShipmentExportDetail", "Export", b1 =>
+                        {
+                            b1.Property<int>("ShipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<DateTime?>("AirCutoffAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<DateOnly?>("Atd")
+                                .HasColumnType("date");
+
+                            b1.Property<DateOnly?>("CheckInDate")
+                                .HasColumnType("date");
+
+                            b1.Property<string>("CoForm")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.Property<string>("CoNumber")
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)");
+
+                            b1.Property<string>("CoStatus")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.Property<DateOnly?>("Crd")
+                                .HasColumnType("date");
+
+                            b1.Property<DateOnly?>("CutOffDate")
+                                .HasColumnType("date");
+
+                            b1.Property<DateTime?>("CyCutoffAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("DestinationCountry")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)");
+
+                            b1.Property<DateOnly?>("Etd")
+                                .HasColumnType("date");
+
+                            b1.Property<string>("EtdPort")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)");
+
+                            b1.Property<DateTime?>("SiCutoffAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<DateOnly?>("StuffingDate")
+                                .HasColumnType("date");
+
+                            b1.Property<DateTime?>("VgmCutoffAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.HasKey("ShipmentId");
+
+                            b1.HasIndex("Etd");
+
+                            b1.ToTable("ShipmentExportDetails");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ShipmentId");
+                        });
+
+                    b.OwnsOne("GSManagement.Domain.Entities.ShipmentImportDetail", "Import", b1 =>
+                        {
+                            b1.Property<int>("ShipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<DateOnly?>("ArriveFty")
+                                .HasColumnType("date");
+
+                            b1.Property<DateOnly?>("Ata")
+                                .HasColumnType("date");
+
+                            b1.Property<DateOnly?>("AuthorizeDate")
+                                .HasColumnType("date");
+
+                            b1.Property<DateOnly?>("DoDate")
+                                .HasColumnType("date");
+
+                            b1.Property<string>("OriginCountry")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)");
+
+                            b1.Property<string>("PermitStatus")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)");
+
+                            b1.HasKey("ShipmentId");
+
+                            b1.ToTable("ShipmentImportDetails");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ShipmentId");
+                        });
+
                     b.Navigation("ClearancePort");
 
                     b.Navigation("Client");
+
+                    b.Navigation("Export");
+
+                    b.Navigation("Import");
 
                     b.Navigation("Owner");
                 });

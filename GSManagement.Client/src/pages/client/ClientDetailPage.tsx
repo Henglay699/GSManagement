@@ -3,6 +3,7 @@ import CdcPanel from "../../components/cdc/CdcPanel";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Clock, Crown, FileText, Loader2, Pencil, Plus, Ship, Trash2 } from "lucide-react";
 import Alert from "../../components/ui/Alert";
+import { useToast } from "../../context/ToastContext";
 import Avatar from "../../components/ui/Avatar";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import EmptyState from "../../components/ui/EmptyState";
@@ -58,7 +59,7 @@ export default function ClientDetailPage() {
   const [paper, setPaper] = useState<ClientPaper | "new" | null>(null);
   const [removing, setRemoving] = useState<ClientPaper | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
 
   const c = client.data;
@@ -85,7 +86,7 @@ export default function ClientDetailPage() {
     setBusy(true);
     try {
       await deleteClientPaper(clientId, removing.id);
-      setNotice(`${removing.title ?? removing.typeLabel} was removed.`);
+      toast.success(`${removing.title ?? removing.typeLabel} was removed.`);
       void papers.reload();
     } catch (err) {
       setError(getErrorMessage(err, "Could not remove the paper."));
@@ -147,7 +148,6 @@ export default function ClientDetailPage() {
         ))}
       </div>
 
-      {notice && <Alert tone="success">{notice}</Alert>}
       {error && <Alert>{error}</Alert>}
 
       <div className="flex gap-6 overflow-x-auto border-b border-line" role="tablist">
@@ -377,7 +377,7 @@ export default function ClientDetailPage() {
           onSaved={(saved) => {
             setEditing(false);
             client.setData(saved);
-            setNotice(`${saved.companyName} was saved.`);
+            toast.success(`${saved.companyName} was saved.`);
           }}
         />
       )}
@@ -388,7 +388,7 @@ export default function ClientDetailPage() {
           onClose={() => setPaper(null)}
           onSaved={(p) => {
             setPaper(null);
-            setNotice(`${p.title ?? p.typeLabel} was saved.`);
+            toast.success(`${p.title ?? p.typeLabel} was saved.`);
             void papers.reload();
           }}
         />

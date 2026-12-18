@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using BCrypt.Net;
 using GSManagement.Api.Features.UserFeature;
 using GSManagement.Api.Hubs;
 using GSManagement.Api.Shared.Email;

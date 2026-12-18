@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Ban, FileCheck2, FilePlus2, Loader2, Plus, Printer, Trash2, Wallet } from "lucide-react";
 import Alert from "../../components/ui/Alert";
+import { useToast } from "../../context/ToastContext";
 import EmptyState from "../../components/ui/EmptyState";
 import Modal from "../../components/ui/Modal";
 import MonthPicker from "../../components/ui/MonthPicker";
@@ -31,14 +32,14 @@ export default function ClientBillingPage() {
   const billing = useAsync(useCallback(() => fetchClientBilling(clientId, month), [clientId, month]), "Could not load the client's billing.");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const { year, month: m } = monthParts(month);
   const b = billing.data;
 
   const done = (message: string) => {
     setDialog(null);
-    setNotice(message);
+    toast.success(message);
     setError(null);
     void billing.reload();
   };
@@ -87,7 +88,6 @@ export default function ClientBillingPage() {
         </div>
       </div>
 
-      {notice && <Alert tone="success">{notice}</Alert>}
       {error && <Alert>{error}</Alert>}
 
       {/* 1. Shipment documents */}

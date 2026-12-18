@@ -4,6 +4,7 @@ using GSManagement.Domain.Entities.Enums;
 using Microsoft.EntityFrameworkCore;
 using GSManagement.Api.Shared.Utils;
 using GSManagement.Api.Features.ShipmentFeature;
+using BCrypt.Net;
 
 namespace GSManagement.Api.Extentions;
 

@@ -165,14 +165,14 @@ export default function NotificationMenu({ buttonClass }: { buttonClass: string 
       >
         <Bell size={18} />
         {badge > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[10px] font-bold text-white dark:border-zinc-900">
+          <span key={badge} className="badge" aria-hidden="true">
             {badge > 99 ? "99+" : badge}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-12 z-50 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="absolute right-0 top-11 z-50 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex items-center justify-between px-4 pb-2 pt-3">
             <span className="text-sm font-bold text-slate-800 dark:text-zinc-100">Notifications</span>
             {unread > 0 && (

@@ -36,7 +36,6 @@ public class Shipment
     /// <summary>The operator in charge. Null falls back to the client's primary operator.</summary>
     public int? OwnerId { get; set; }
     public User? Owner { get; set; }
-
     // Parties
     /// <summary>The supplier (import) or the client itself (export).</summary>
     public string? ShipperName { get; set; }
@@ -46,9 +45,6 @@ public class Shipment
     public string? BrokerName { get; set; }
 
     // Cargo
-    /// <summary>ISO 3166 alpha-2: where an import comes from / an export goes to.</summary>
-    public string? OriginCountry { get; set; }
-    public string? DestinationCountry { get; set; }
     /// <summary>Import / export type, e.g. Garments &amp; Apparel.</summary>
     public string? Material { get; set; }
     /// <summary>Packages: the invoice lines' CTNS / Pkgs total.</summary>
@@ -64,7 +60,6 @@ public class Shipment
     // Transport
     public int? ClearancePortId { get; set; }
     public CustomsPort? ClearancePort { get; set; }
-    public string? EtdPort { get; set; }
     /// <summary>Booking / SO no.; the MAWB no. by air.</summary>
     public string? BookingNo { get; set; }
     /// <summary>HBL no.; the HAWB no. by air.</summary>
@@ -77,33 +72,13 @@ public class Shipment
     public string? Containers { get; set; }
 
     // Dates
-    public DateOnly? Crd { get; set; }
-    public DateOnly? Etd { get; set; }
-    public DateOnly? Atd { get; set; }
+    /// <summary>Import: arrival at the Cambodian port. Export: arrival at the destination.</summary>
     public DateOnly? Eta { get; set; }
-    public DateOnly? Ata { get; set; }
-    /// <summary>Import: arrived at the factory.</summary>
-    public DateOnly? ArriveFty { get; set; }
-    public DateOnly? CheckInDate { get; set; }
-    public DateOnly? DoDate { get; set; }
-    public DateOnly? PermitDate { get; set; }
-    public DateOnly? AuthorizeDate { get; set; }
-    public DateOnly? CutOffDate { get; set; }
-    public DateTime? AirCutoffAt { get; set; }
-    public DateTime? CyCutoffAt { get; set; }
-    public DateTime? SiCutoffAt { get; set; }
-    public DateTime? VgmCutoffAt { get; set; }
-    public DateOnly? StuffingDate { get; set; }
 
     // Invoice / THC from the shipping line or forwarder
     public string? ThcHblNo { get; set; }
     public DateOnly? ThcHblDate { get; set; }
     public decimal? ThcHblAmount { get; set; }
-
-    // Certificate of origin (exports)
-    public string? CoForm { get; set; }
-    public string? CoNumber { get; set; }
-    public string? CoStatus { get; set; }
 
     /// <summary>The declarations' numbers, for searching.</summary>
     public string? DeclarationNo { get; set; }
@@ -113,6 +88,11 @@ public class Shipment
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedById { get; set; }
+
+    /// <summary>Import-only data (table ShipmentImportDetails). Set when Direction is Import, else null.</summary>
+    public ShipmentImportDetail? Import { get; set; }
+    /// <summary>Export-only data (table ShipmentExportDetails). Set when Direction is Export, else null.</summary>
+    public ShipmentExportDetail? Export { get; set; }
 
     public ICollection<ShipmentDocument> Documents { get; set; } = [];
     public ICollection<ShipmentEvent> Events { get; set; } = [];

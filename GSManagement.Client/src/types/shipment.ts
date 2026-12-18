@@ -5,6 +5,7 @@ export type ShipmentDirection = "Import" | "Export";
 export type FreightMethod = "Sea" | "Air" | "Road" | "Rail";
 export type LoadType = "Fcl" | "Lcl" | "None";
 export type ClearedBy = "GS" | "Forwarder" | "OtherBroker";
+export type PermitStatus = "Submitted" | "Verifying" | "Reviewing" | "Approved" | "Rejected";
 export type ShipmentStatus = "Pending" | "InProgress" | "Completed" | "Exception" | "Cancelled";
 export type ClearanceStatus = "Pending" | "Cleared" | "Exception";
 
@@ -238,7 +239,7 @@ export interface ShipmentFields {
   arriveFty?: string | null;
   checkInDate?: string | null;
   doDate?: string | null;
-  permitDate?: string | null;
+  permitStatus?: PermitStatus | null;
   authorizeDate?: string | null;
   cutOffDate?: string | null;
   airCutoffAt?: string | null;

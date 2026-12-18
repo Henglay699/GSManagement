@@ -1,3 +1,4 @@
+using BCrypt.Net;
 using GSManagement.Api.Features.UserFeature.DTOs;
 using GSManagement.Api.Hubs;
 using GSManagement.Api.Shared.Models;
@@ -96,12 +97,10 @@ public class UserService(
         return Result<PagedResult<UserResponse>>.Success(result);
     }
 
-
     //-------------------------------------==--------------------------------------------
 
     public async Task<List<UsersSelectionRespone>> GetUsersDataAsync(CancellationToken ct)
     {
-
         var users = await _context.Users
          .Select(u => new UsersSelectionRespone
          (
@@ -178,7 +177,6 @@ public class UserService(
         return Result<UserResponse>.Success(response);
     }
 
-
     //------------------------------==--------------------------------------------
     public async Task<Result<UserResponse>> UpdateUserAsync(UpdateUserRequest request, int Id, CancellationToken cancellationToken)
     {
@@ -236,7 +234,6 @@ public class UserService(
         user.UserName = request.UserName;
         user.Email = request.Email.Trim().ToLower();
         user.IsActive = request.IsActive;
-
 
         if (!string.IsNullOrWhiteSpace(request.NewPassword))
         {

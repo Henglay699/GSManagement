@@ -107,7 +107,7 @@ function RoleForm({
   return (
     <form onSubmit={handleSubmit} className="w-full">
       {/* Pinned flush under the top bar (solid, so nothing shows through) to keep Save in reach. */}
-      <div className="sticky top-0 z-20 -mx-4 -mt-4 mb-4 flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 shadow-xs md:-mx-6 md:-mt-6 md:px-6 dark:border-line dark:bg-[#0b0c0e]">
+      <div className="sticky top-0 z-20 -mx-4 -mt-4 mb-4 flex items-center gap-3 border-b border-line bg-canvas px-4 py-2 shadow-xs min-[861px]:-mx-8 min-[861px]:-mt-6 min-[861px]:px-8">
         <Link
           to={backTo}
           className="rounded-xl border border-slate-200 bg-surface p-1.5 text-fg-2 shadow-2xs transition-colors hover:bg-slate-50 dark:border-line-strong dark:hover:bg-zinc-800"

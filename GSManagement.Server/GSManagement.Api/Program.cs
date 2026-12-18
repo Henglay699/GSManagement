@@ -1,5 +1,4 @@
 using GSManagement.Api.Extentions;
-using GSManagement.Api.Hubs;
 using GSManagement.Api.Shared.Email;
 using GSManagement.Api.Shared.Storage;
 using GSManagement.Api.Shared.Utils;
@@ -14,10 +13,10 @@ AppClock.Configure(builder.Configuration["App:TimeZone"]);
 
 // Add services to the container.
 builder.Services.AddControllers(options =>
-    {
-        // CSRF check on every unsafe request; see ValidateAntiForgeryTokenFilter.
-        options.Filters.AddService<ValidateAntiForgeryTokenFilter>();
-    })
+{
+    // CSRF check on every unsafe request; see ValidateAntiForgeryTokenFilter.
+    options.Filters.AddService<ValidateAntiForgeryTokenFilter>();
+})
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(

@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import Alert from "../../components/ui/Alert";
+import { useToast } from "../../context/ToastContext";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Modal from "../../components/ui/Modal";
 import UploadDocumentsModal from "../../components/shipment/UploadDocumentsModal";
@@ -53,6 +54,7 @@ import {
   FREIGHT,
   INCOTERMS,
   MATERIALS,
+  PERMIT_STATUSES,
   QUANTITY_UNITS,
   STATUS_LABEL,
   STATUS_TONE,
@@ -105,7 +107,7 @@ export default function ShipmentFormPage() {
   const [editing, setEditing] = useState(isNew);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState<"documents" | "history" | null>(null);
@@ -203,7 +205,7 @@ export default function ShipmentFormPage() {
       setS(next);
       setForm(fromDetail(next));
       setEditing(false);
-      setNotice(`Saved. ${next.status === "Completed" ? "The shipment is completed." : `Now at ${next.stageLabel}.`}`);
+      toast.success(`Saved. ${next.status === "Completed" ? "The shipment is completed." : `Now at ${next.stageLabel}.`}`);
     } catch (err) {
       const message = getErrorMessage(err, "Could not save the shipment.");
       setError(message);
@@ -245,7 +247,7 @@ export default function ShipmentFormPage() {
       setS(next);
       setForm(fromDetail(next));
       setDialog(null);
-      setNotice("The shipment was cancelled.");
+      toast.success("The shipment was cancelled.");
     } catch (err) {
       setError(getErrorMessage(err, "Could not cancel the shipment."));
       setDialog(null);
@@ -260,7 +262,7 @@ export default function ShipmentFormPage() {
     try {
       setS(await removeShipmentDocument(s.id, doc.id));
       setDialog(null);
-      setNotice(`${doc.fileName} was removed.`);
+      toast.success(`${doc.fileName} was removed.`);
     } catch (err) {
       setError(getErrorMessage(err, "Could not remove the file."));
       setDialog(null);
@@ -401,7 +403,6 @@ export default function ShipmentFormPage() {
           </div>
         </div>
 
-        {notice && <Alert tone="success">{notice}</Alert>}
         {error && <Alert>{error}</Alert>}
         {cancelled && <Alert tone="info">This shipment was cancelled. Its history keeps the reason.</Alert>}
         {s?.isException && !cancelled && (
@@ -602,7 +603,7 @@ export default function ShipmentFormPage() {
                       <Field name="doDate" label="DO Date" type="date" />
                     </Section>
                     <Section title="Permit & Authorization" icon={BadgeCheck}>
-                      <Field name="permitDate" label="Permit Date" type="date" />
+                      <SelectField name="permitStatus" label="Permit Status" placeholder="Not submitted" options={options(PERMIT_STATUSES)} />
                       <Field name="authorizeDate" label="Authorize Date" type="date" />
                     </Section>
                   </Columns>
@@ -777,7 +778,7 @@ export default function ShipmentFormPage() {
           onDone={(next) => {
             setS(next);
             setDialog(null);
-            setNotice("Files added.");
+            toast.success("Files added.");
           }}
         />
       )}
@@ -787,7 +788,7 @@ export default function ShipmentFormPage() {
           onClose={() => setDialog(null)}
           onDone={(message) => {
             setDialog(null);
-            setNotice(message);
+            toast.success(message);
           }}
         />
       )}

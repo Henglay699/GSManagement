@@ -11,6 +11,9 @@ public enum LoadType { Fcl, Lcl, None }
 
 public enum ClearedBy { GS, Forwarder, OtherBroker }
 
+/// <summary>Where an import permit is: the Permit stage is done once it is Approved.</summary>
+public enum PermitStatus { Submitted, Verifying, Reviewing, Approved, Rejected }
+
 /// <summary>
 /// Worked out from the data: Completed once the shipment has arrived at the factory (import) or
 /// departed (export); In Progress once a declaration is recorded; Exception when set by hand.
