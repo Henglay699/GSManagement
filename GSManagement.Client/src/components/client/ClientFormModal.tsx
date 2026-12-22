@@ -26,8 +26,6 @@ const empty: SaveClientDto = {
   address: "",
   contactName: "",
   phone: "",
-  cdcNo: "",
-  cdcValidUntil: "",
   notes: "",
   isActive: true,
   addressKm: "",
@@ -48,8 +46,6 @@ export default function ClientFormModal({ client, assignsToMe, canDeactivate, on
           address: client.address ?? "",
           contactName: client.contactName ?? "",
           phone: client.phone ?? "",
-          cdcNo: client.cdcNo ?? "",
-          cdcValidUntil: client.cdcValidUntil ?? "",
           notes: client.notes ?? "",
           isActive: client.isActive,
           addressKm: client.addressKm ?? "",
@@ -66,11 +62,7 @@ export default function ClientFormModal({ client, assignsToMe, canDeactivate, on
   async function save() {
     setSaving(true);
     setError(null);
-    const body: SaveClientDto = {
-      ...form,
-      // Empty boxes are sent as null so the server stores nothing.
-      cdcValidUntil: form.cdcValidUntil || null,
-    };
+    const body: SaveClientDto = form;
     try {
       const saved = client ? await updateClient(client.id, body) : await createClient(body);
       onSaved(saved);
@@ -167,8 +159,6 @@ export default function ClientFormModal({ client, assignsToMe, canDeactivate, on
               onChange={(e) => setForm((f) => ({ ...f, commissionUsd: e.target.value === "" ? null : Number(e.target.value) }))}
             />
           </div>
-          {field("cdcNo", "CDC master list no.", { placeholder: "QIP25021226-C01996" })}
-          {field("cdcValidUntil", "CDC valid until", { type: "date" })}
           <div className="sm:col-span-2">
             <label className="label" htmlFor="cl-notes">
               Notes

@@ -65,6 +65,7 @@ public static class ApplicationServices
         service.AddSingleton<IBackgroundEmailQueue>(sp => sp.GetRequiredService<BackgroundEmailQueue>());
         service.AddHostedService<BackgroundEmailService>();
         service.AddHostedService<AbsenceMarkerService>();
+        service.AddHostedService<GSManagement.Api.Features.CustomsFeature.ExchangeRateWarmupService>();
         service.AddScoped<EmailChangeService>();
         return service;
     }

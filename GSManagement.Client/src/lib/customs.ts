@@ -67,10 +67,14 @@ export const DOC_SHORT: Record<BillingDocType, string> = { TaxInvoice: "INV", Di
 
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = { Cash: "Cash", BankTransfer: "Bank transfer", Cheque: "Cheque" };
 
-export const CDC_CATEGORIES: { value: CdcCategory; label: string; roman: string }[] = [
-  { value: "Machinery", label: "Machinery & equipment", roman: "I" },
-  { value: "RawMaterial", label: "Raw materials", roman: "II" },
-  { value: "Accessory", label: "Accessories", roman: "III" },
+/** In numeral order: the numeral starts each CDC item no. (I-1, II-1…); code is customs' template code. */
+export const CDC_CATEGORIES: { value: CdcCategory; label: string; roman: string; code: string }[] = [
+  { value: "Machinery", label: "Machinery & equipment", roman: "I", code: "MACH_EQUP" },
+  { value: "RawMaterial", label: "Raw materials", roman: "II", code: "RAW" },
+  { value: "Accessory", label: "Accessories", roman: "III", code: "ACC" },
+  { value: "ConstructionMaterial", label: "Construction materials", roman: "IV", code: "CONS_MATR" },
+  { value: "ChemicalMaterial", label: "Chemical materials", roman: "V", code: "CHEM_MATR" },
+  { value: "Other", label: "Others", roman: "VI", code: "OTHERS" },
 ];
 export const cdcCategoryLabel = (c: CdcCategory) => CDC_CATEGORIES.find((x) => x.value === c)?.label ?? c;
 

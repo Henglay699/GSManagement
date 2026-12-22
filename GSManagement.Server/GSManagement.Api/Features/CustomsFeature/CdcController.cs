@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GSManagement.Api.Features.CustomsFeature;
 
-/// <summary>Clients' QIP / CDC master lists.</summary>
+/// <summary>Clients' QIP / CDC master lists and their items.</summary>
 [ApiController]
 [Route("api/cdc")]
 public class CdcController(CdcService cdc) : CustomsControllerBase
@@ -14,8 +14,22 @@ public class CdcController(CdcService cdc) : CustomsControllerBase
 
     [HttpGet]
     [HasPermission(AppPermission.ViewClient)]
-    public async Task<ActionResult<CdcListDto>> List([FromQuery] int clientId, CancellationToken ct) =>
-        ToAction(await cdc.ListAsync(Viewer, clientId, ct));
+    public async Task<ActionResult<CdcListDto>> List([FromQuery] int clientId, [FromQuery] int? listId, CancellationToken ct) =>
+        ToAction(await cdc.ListAsync(Viewer, clientId, listId, ct));
+
+    [HttpPost("lists")]
+    [HasPermission(AppPermission.UpdateClient)]
+    public async Task<ActionResult<CdcMasterListDto>> AddList([FromQuery] int clientId, [FromBody] SaveCdcMasterListDto dto, CancellationToken ct) =>
+        ToAction(await cdc.SaveListAsync(Viewer, clientId, null, dto, ct));
+
+    [HttpPut("lists/{id:int}")]
+    [HasPermission(AppPermission.UpdateClient)]
+    public async Task<ActionResult<CdcMasterListDto>> UpdateList(int id, [FromQuery] int clientId, [FromBody] SaveCdcMasterListDto dto, CancellationToken ct) =>
+        ToAction(await cdc.SaveListAsync(Viewer, clientId, id, dto, ct));
+
+    [HttpDelete("lists/{id:int}")]
+    [HasPermission(AppPermission.UpdateClient)]
+    public async Task<ActionResult<bool>> DeleteList(int id, CancellationToken ct) => ToAction(await cdc.DeleteListAsync(Viewer, id, ct));
 
     [HttpGet("options")]
     [HasPermission(AppPermission.ViewShipment)]
@@ -28,13 +42,13 @@ public class CdcController(CdcService cdc) : CustomsControllerBase
 
     [HttpPost]
     [HasPermission(AppPermission.UpdateClient)]
-    public async Task<ActionResult<CdcItemDto>> Add([FromQuery] int clientId, [FromBody] SaveCdcItemDto dto, CancellationToken ct) =>
-        ToAction(await cdc.SaveAsync(Viewer, clientId, null, dto, ct));
+    public async Task<ActionResult<CdcItemDto>> Add([FromQuery] int listId, [FromBody] SaveCdcItemDto dto, CancellationToken ct) =>
+        ToAction(await cdc.SaveAsync(Viewer, listId, null, dto, ct));
 
     [HttpPut("{id:int}")]
     [HasPermission(AppPermission.UpdateClient)]
-    public async Task<ActionResult<CdcItemDto>> Update(int id, [FromQuery] int clientId, [FromBody] SaveCdcItemDto dto, CancellationToken ct) =>
-        ToAction(await cdc.SaveAsync(Viewer, clientId, id, dto, ct));
+    public async Task<ActionResult<CdcItemDto>> Update(int id, [FromQuery] int listId, [FromBody] SaveCdcItemDto dto, CancellationToken ct) =>
+        ToAction(await cdc.SaveAsync(Viewer, listId, id, dto, ct));
 
     [HttpDelete("{id:int}")]
     [HasPermission(AppPermission.UpdateClient)]
@@ -47,7 +61,7 @@ public class CdcController(CdcService cdc) : CustomsControllerBase
     [RequestSizeLimit(MaxUploadBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadBytes)]
     public async Task<ActionResult<CdcImportResultDto>> Import(
-        [FromQuery] int clientId, [FromQuery] bool dryRun, [FromQuery] bool updateOpening, IFormFile file, CancellationToken ct)
+        [FromQuery] int listId, [FromQuery] bool dryRun, [FromQuery] bool updateOpening, IFormFile file, CancellationToken ct)
     {
         if (file is null || file.Length == 0) return BadRequest(new { error = "Choose the master-list workbook (.xlsx)." });
         if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
@@ -56,14 +70,14 @@ public class CdcController(CdcService cdc) : CustomsControllerBase
         using var copy = new MemoryStream();
         await stream.CopyToAsync(copy, ct);
         copy.Position = 0;
-        return ToAction(await cdc.ImportAsync(Viewer, clientId, copy, dryRun, updateOpening, ct));
+        return ToAction(await cdc.ImportAsync(Viewer, listId, copy, dryRun, updateOpening, ct));
     }
 
     [HttpGet("export")]
     [HasPermission(AppPermission.ViewClient)]
-    public async Task<IActionResult> Export([FromQuery] int clientId, CancellationToken ct)
+    public async Task<IActionResult> Export([FromQuery] int listId, CancellationToken ct)
     {
-        var result = await cdc.ExportAsync(Viewer, clientId, ct);
+        var result = await cdc.ExportAsync(Viewer, listId, ct);
         if (!result.IsSuccess) return NotFound(new { error = result.ErrorMessage });
         return File(result.Value.Bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", result.Value.FileName);
     }

@@ -20,6 +20,10 @@ export interface LineForm {
   unitPrice: string;
   cdcItemId: string;
   overrideReason: string;
+  hsDescription: string;
+  packageType: string;
+  customsProcedure: string;
+  remarks: string;
 }
 
 export interface InvoiceForm {
@@ -28,6 +32,10 @@ export interface InvoiceForm {
   invoiceDate: string;
   description: string;
   currency: string;
+  /** Import: the CDC master list the invoice's items come from ("" = none chosen yet). */
+  cdcMasterListId: string;
+  /** Its number as saved, to show a list that has since been closed. */
+  cdcNo: string;
   lines: LineForm[];
 }
 
@@ -110,9 +118,10 @@ export const key = () => `f${++seq}`;
 export const blankLine = (): LineForm => ({
   key: key(), description: "", poNo: "", styleNo: "", hsCode: "", material: "", quantity: "", unit: "", ctns: "", cbm: "",
   netWeightKg: "", grossWeightKg: "", unitPrice: "", cdcItemId: "", overrideReason: "",
+  hsDescription: "", packageType: "", customsProcedure: "", remarks: "",
 });
 export const blankInvoice = (invoiceDate = ""): InvoiceForm => ({
-  key: key(), invoiceNo: "", invoiceDate, description: "", currency: "USD", lines: [blankLine()],
+  key: key(), invoiceNo: "", invoiceDate, description: "", currency: "USD", cdcMasterListId: "", cdcNo: "", lines: [blankLine()],
 });
 export const blankContainer = (): ContainerForm => ({ key: key(), containerNo: "", size: "40HQ", linerSeal: "", customsSeal: "", truckNo: "" });
 export const blankDeclaration = (): DeclarationForm => ({ key: key(), id: null, declarationNo: "", declarationDate: "", notes: "" });
@@ -158,10 +167,12 @@ export function fromDetail(d: ShipmentDetail): PlanForm {
     invoices: d.invoices.length
       ? d.invoices.map((i) => ({
           key: key(), invoiceNo: i.invoiceNo, invoiceDate: s(i.invoiceDate), description: s(i.description), currency: i.currency,
+          cdcMasterListId: s(i.cdcMasterListId), cdcNo: s(i.cdcNo),
           lines: i.lines.map((l) => ({
             key: key(), description: l.description, poNo: s(l.poNo), styleNo: s(l.styleNo), hsCode: s(l.hsCode), material: s(l.material),
             quantity: s(l.quantity || ""), unit: s(l.unit), ctns: s(l.ctns || ""), cbm: s(l.cbm || ""), netWeightKg: s(l.netWeightKg || ""),
             grossWeightKg: s(l.grossWeightKg || ""), unitPrice: s(l.unitPrice || ""), cdcItemId: s(l.cdcItemId), overrideReason: s(l.overrideReason),
+            hsDescription: s(l.hsDescription), packageType: s(l.packageType), customsProcedure: s(l.customsProcedure), remarks: s(l.remarks),
           })),
         }))
       : [blankInvoice()],
@@ -207,11 +218,13 @@ export function toDto(f: PlanForm): SaveShipmentDto {
       .map((i) => ({
         invoiceNo: i.invoiceNo.trim(), invoiceDate: str(i.invoiceDate), description: str(i.description), currency: str(i.currency) ?? "USD",
         packages: null, grossWeightKg: null,
+        cdcMasterListId: imp && i.cdcMasterListId ? Number(i.cdcMasterListId) : null,
         lines: i.lines.filter(lineFilled).map((l) => ({
           description: l.description.trim(), poNo: str(l.poNo), styleNo: str(l.styleNo), hsCode: str(l.hsCode), material: str(l.material),
           quantity: toNum(l.quantity), unit: str(l.unit), ctns: toNum(l.ctns), cbm: toNum(l.cbm), netWeightKg: toNum(l.netWeightKg),
           grossWeightKg: toNum(l.grossWeightKg), unitPrice: toNum(l.unitPrice), cdcItemId: l.cdcItemId ? Number(l.cdcItemId) : null,
           overrideReason: str(l.overrideReason),
+          hsDescription: str(l.hsDescription), packageType: str(l.packageType), customsProcedure: str(l.customsProcedure), remarks: str(l.remarks),
         })),
       })),
     containers: air ? [] : f.containers.filter((c) => c.containerNo.trim()).map((c) => ({
@@ -281,8 +294,7 @@ export function lineTotals(f: PlanForm) {
   );
 }
 
-/** Which tab holds each field, so "Enter now" opens the right one. */
-export const FIELD_TAB: Record<string, number> = {
+const FIELD_TAB: Record<string, number> = {
   clientId: 0, shipperName: 0, consigneeName: 0, forwarderName: 0, brokerName: 0, originCountry: 0, destinationCountry: 0, material: 0,
   quantity: 0, quantityUnit: 0, cbm: 0, receivedDocumentDate: 0, incoterm: 0,
   invoices: 1,
@@ -290,3 +302,17 @@ export const FIELD_TAB: Record<string, number> = {
   vessel: 2, voyageNo: 2, containers: 2, checkInDate: 2, flightNo: 2, coForm: 2, coNumber: 2, coStatus: 2, cutOffDate: 2,
   clearancePortId: 3, declarations: 3, thcHblNo: 3, thcHblDate: 3, thcHblAmount: 3, notes: 3,
 };
+const IMPORT_TOTALS = ["quantity", "quantityUnit", "cbm"];
+/** Which tab holds a field, so "Enter now" opens the right one. An import's totals are with its items. */
+export const fieldTab = (field: string, imp: boolean) => (imp && IMPORT_TOTALS.includes(field) ? 1 : (FIELD_TAB[field] ?? 0));
+
+/** What an import invoice line must have before it can be saved, and how the form names it.
+ *  (Its unit isn't here: it comes with the CDC item.) */
+export const IMPORT_LINE_REQUIRED: [keyof LineForm, string][] = [
+  ["cdcItemId", "CDC item"], ["description", "description"], ["quantity", "quantity"],
+  ["netWeightKg", "net weight"], ["grossWeightKg", "gross weight"], ["unitPrice", "unit price"], ["ctns", "number of packages"],
+];
+const NUMBER_FIELDS = new Set<keyof LineForm>(["quantity", "netWeightKg", "grossWeightKg", "unitPrice", "ctns"]);
+/** The required fields an import line is missing (numbers must be above zero). */
+export const importLineMissing = (l: LineForm): (keyof LineForm)[] =>
+  IMPORT_LINE_REQUIRED.map(([k]) => k).filter((k) => (NUMBER_FIELDS.has(k) ? !(toNum(l[k] as string) > 0) : !(l[k] as string).trim()));

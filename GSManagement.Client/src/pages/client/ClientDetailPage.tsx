@@ -182,7 +182,7 @@ export default function ClientDetailPage() {
                 ["Contact person", c.contactName],
                 ["Phone", c.phone],
                 ["Email", c.email],
-                ["CDC master list", c.cdcNo ? `${c.cdcNo}${c.cdcValidUntil ? ` · until ${fmtDay(c.cdcValidUntil, true)}` : ""}` : null],
+                ["CDC master list", c.cdcNo ? `${c.cdcNo}${c.cdcValidUntil ? ` · until ${fmtDay(c.cdcValidUntil, true)}` : ""}${c.openCdcLists > 1 ? ` (+${c.openCdcLists - 1} more open)` : ""}` : null],
                 ["Address", c.address],
                 ["Notes", c.notes],
               ].map(([k, v]) => (
@@ -281,7 +281,12 @@ export default function ClientDetailPage() {
                       <tr>
                         <td>
                           <div className="text-[13px] font-medium text-fg">CDC / QIP master list</div>
-                          <div className="text-[11px] text-fg-3">From the client's details</div>
+                          <div className="text-[11px] text-fg-3">
+                            {c.openCdcLists > 1 ? `Runs out first of ${c.openCdcLists} open lists · ` : ""}
+                            <Link to={paths.cdc(c.id)} className="text-indigo-600 hover:underline dark:text-indigo-400">
+                              CDC page
+                            </Link>
+                          </div>
                         </td>
                         <td>{c.cdcNo}</td>
                         <td>{fmtDay(c.cdcValidUntil, true)}</td>

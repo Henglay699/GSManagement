@@ -66,6 +66,8 @@ internal class CargoInvoiceConfig : IEntityTypeConfiguration<CargoInvoice>
 
         builder.HasOne(i => i.Shipment).WithMany(s => s.CargoInvoices).HasForeignKey(i => i.ShipmentId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Client>().WithMany().HasForeignKey(i => i.ClientId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(i => i.CdcMasterList).WithMany().HasForeignKey(i => i.CdcMasterListId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(i => i.CdcMasterListId);
         // The same invoice can't be cleared twice for a client.
         builder.HasIndex(i => new { i.ClientId, i.InvoiceNo }).IsUnique();
         builder.HasIndex(i => i.ShipmentId);
@@ -91,6 +93,10 @@ internal class CargoInvoiceLineConfig : IEntityTypeConfiguration<CargoInvoiceLin
         builder.Property(l => l.UnitPrice).HasPrecision(14, 4);
         builder.Property(l => l.Amount).HasPrecision(16, 2);
         builder.Property(l => l.OverrideReason).HasMaxLength(300);
+        builder.Property(l => l.HsDescription).HasMaxLength(300);
+        builder.Property(l => l.PackageType).HasMaxLength(10);
+        builder.Property(l => l.CustomsProcedure).HasMaxLength(20);
+        builder.Property(l => l.Remarks).HasMaxLength(500);
 
         builder.HasOne(l => l.CargoInvoice).WithMany(i => i.Lines).HasForeignKey(l => l.CargoInvoiceId).OnDelete(DeleteBehavior.Cascade);
         // A master-list item in use can't be deleted (it is deactivated instead).
@@ -158,6 +164,20 @@ internal class DeclarationChargeConfig : IEntityTypeConfiguration<DeclarationCha
     }
 }
 
+internal class CdcMasterListConfig : IEntityTypeConfiguration<CdcMasterList>
+{
+    public void Configure(EntityTypeBuilder<CdcMasterList> builder)
+    {
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.CdcNo).IsRequired().HasMaxLength(60);
+        builder.Property(l => l.Notes).HasMaxLength(300);
+        builder.Property(l => l.IsOpen).HasDefaultValue(true);
+        builder.HasOne(l => l.Client).WithMany(c => c.CdcLists).HasForeignKey(l => l.ClientId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(l => new { l.ClientId, l.CdcNo }).IsUnique();
+        builder.HasIndex(l => l.ValidUntil);
+    }
+}
+
 internal class CdcItemConfig : IEntityTypeConfiguration<CdcItem>
 {
     public void Configure(EntityTypeBuilder<CdcItem> builder)
@@ -172,9 +192,15 @@ internal class CdcItemConfig : IEntityTypeConfiguration<CdcItem>
         builder.Property(i => i.UnitPrice).HasPrecision(14, 4);
         builder.Property(i => i.OpeningImportedQty).HasPrecision(14, 3);
         builder.Property(i => i.Remarks).HasMaxLength(300);
+        builder.Property(i => i.HsCode).HasMaxLength(20);
+        builder.Property(i => i.OriginCountry).HasMaxLength(2);
+        builder.Property(i => i.SerialNo).HasMaxLength(100);
+        builder.Property(i => i.Model).HasMaxLength(100);
+        builder.Property(i => i.NetWeightKg).HasPrecision(14, 3);
+        builder.Property(i => i.Marks).HasMaxLength(300);
         builder.Property(i => i.IsActive).HasDefaultValue(true);
-        builder.HasOne(i => i.Client).WithMany().HasForeignKey(i => i.ClientId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(i => new { i.ClientId, i.DeclareRef }).IsUnique();
+        builder.HasOne(i => i.MasterList).WithMany(l => l.Items).HasForeignKey(i => i.MasterListId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(i => new { i.MasterListId, i.DeclareRef }).IsUnique();
         builder.ToTable(t => t.HasCheckConstraint("CK_CdcItems_NonNegative", "\"ApprovedQty\" >= 0 AND \"OpeningImportedQty\" >= 0"));
     }
 }

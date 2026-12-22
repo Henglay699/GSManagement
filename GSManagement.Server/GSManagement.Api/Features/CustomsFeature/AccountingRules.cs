@@ -104,6 +104,24 @@ public static class AccountingRules
         return rate ?? (await CompanyAsync(context, ct)).DefaultKhrPerUsd;
     }
 
+    /// <summary>
+    /// Today's rate for a page to show, without waiting on the NBC site: its official rate when it
+    /// is already known, else the latest rate kept in Customs Setup (and the official one is fetched
+    /// in the background for next time). Saves use <see cref="RateOnAsync"/>, which waits.
+    /// </summary>
+    public static async Task<decimal> CurrentRateAsync(GSDbContext context, CancellationToken ct)
+    {
+        var today = AppClock.Today;
+        if (OfficialExchangeRateHelper.Peek(today) is decimal official) return official;
+        OfficialExchangeRateHelper.Warm(today);
+        var rate = await context.ExchangeRates.AsNoTracking()
+            .Where(r => r.EffectiveDate <= today)
+            .OrderByDescending(r => r.EffectiveDate)
+            .Select(r => (decimal?)r.KhrPerUsd)
+            .FirstOrDefaultAsync(ct);
+        return rate ?? (await CompanyAsync(context, ct)).DefaultKhrPerUsd;
+    }
+
     /* ------------------------------- Numbering ------------------------------- */
 
     /// <summary>

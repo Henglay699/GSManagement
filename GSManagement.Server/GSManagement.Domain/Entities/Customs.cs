@@ -71,6 +71,13 @@ public class CargoInvoice
     public decimal Amount { get; set; }
     public int SortOrder { get; set; }
 
+    /// <summary>
+    /// Import only: the client's CDC master list this invoice draws on, picked before its items.
+    /// Every line's CDC item comes from this list. Null when the invoice takes nothing from a CDC.
+    /// </summary>
+    public int? CdcMasterListId { get; set; }
+    public CdcMasterList? CdcMasterList { get; set; }
+
     public ICollection<CargoInvoiceLine> Lines { get; set; } = [];
 }
 
@@ -103,6 +110,13 @@ public class CargoInvoiceLine
     public decimal UnitPrice { get; set; }
     /// <summary>Quantity × unit price, to the cent.</summary>
     public decimal Amount { get; set; }
+    /// <summary>The tariff wording of the HS code, as declared.</summary>
+    public string? HsDescription { get; set; }
+    /// <summary>Kind of the packages counted in Ctns (PK, CT, RO…).</summary>
+    public string? PackageType { get; set; }
+    /// <summary>Customs procedure code (e.g. 5500.000).</summary>
+    public string? CustomsProcedure { get; set; }
+    public string? Remarks { get; set; }
 
     public int? CdcItemId { get; set; }
     public CdcItem? CdcItem { get; set; }
@@ -177,17 +191,44 @@ public class DeclarationCharge
 }
 
 /// <summary>
-/// An item of a client's QIP master list (CDC): what it may import duty-free, and how much.
-/// The balance is never stored: approved − (opening imported + import invoice lines).
+/// One QIP master list (CDC) approved for a client, e.g. QIP25021226-C01996. A client can hold
+/// several at once: a renewal adds a new list while items of the old one that still have a
+/// balance stay usable until the list is closed.
 /// </summary>
-public class CdcItem
+public class CdcMasterList
 {
     public int Id { get; set; }
     public int ClientId { get; set; }
     public Client Client { get; set; } = null!;
 
+    public required string CdcNo { get; set; }
+    public DateOnly? ApprovedDate { get; set; }
+    /// <summary>Shown and alerted on; not enforced (an expired list can still be drawn down).</summary>
+    public DateOnly? ValidUntil { get; set; }
+    /// <summary>Closed lists drop out of the invoice-line picker; their history stays.</summary>
+    public bool IsOpen { get; set; } = true;
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public ICollection<CdcItem> Items { get; set; } = [];
+}
+
+/// <summary>
+/// An item of a QIP master list (CDC): what the client may import duty-free, and how much.
+/// The balance is never stored: approved − (opening imported + import invoice lines).
+/// </summary>
+public class CdcItem
+{
+    public int Id { get; set; }
+    public int MasterListId { get; set; }
+    public CdcMasterList MasterList { get; set; } = null!;
+
+    /// <summary>The number within its category: the 3 of II-3.</summary>
     public int LineNo { get; set; }
-    /// <summary>The master list's "Declare" reference, e.g. I-1, III-195. Unique per client.</summary>
+    /// <summary>
+    /// The CDC item no.: the category's Roman numeral and the item's number in it, e.g. I-1, II-3,
+    /// III-195. Numbered for each category from 1; given by the system when left blank. Unique per list.
+    /// </summary>
     public required string DeclareRef { get; set; }
     public CdcCategory Category { get; set; }
     public required string Name { get; set; }
@@ -198,6 +239,16 @@ public class CdcItem
     public string? Remarks { get; set; }
     /// <summary>Imported before this system (from the spreadsheet).</summary>
     public decimal OpeningImportedQty { get; set; }
+
+    // Further columns of customs' master-list upload template.
+    public string? HsCode { get; set; }
+    /// <summary>ISO 3166 alpha-2, e.g. CN (the template's "CN-CHINA").</summary>
+    public string? OriginCountry { get; set; }
+    public string? SerialNo { get; set; }
+    public string? Model { get; set; }
+    public decimal? NetWeightKg { get; set; }
+    /// <summary>The template's "Marks &amp; Description".</summary>
+    public string? Marks { get; set; }
 
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

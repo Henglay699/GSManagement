@@ -17,16 +17,17 @@ public class SettingsService(GSDbContext context)
             .OrderByDescending(r => r.EffectiveDate)
             .Select(r => new ExchangeRateDto(r.Id, r.EffectiveDate, r.KhrPerUsd))
             .ToListAsync(ct);
+        // Neither figure waits on the NBC site: the official rate shows once it has been fetched.
         return new CustomsSettingsDto(ToDto(company), rates, await PortsAsync(activeOnly: false, ct),
-            await AccountingRules.RateOnAsync(context, AppClock.Today, ct),
-            await OfficialExchangeRateHelper.GetRateAsync(AppClock.Today));
+            await AccountingRules.CurrentRateAsync(context, ct),
+            OfficialExchangeRateHelper.Peek(AppClock.Today));
     }
 
     public async Task<CustomsLookupsDto> LookupsAsync(CancellationToken ct)
     {
         var company = await AccountingRules.CompanyAsync(context, ct);
         return new CustomsLookupsDto(await PortsAsync(activeOnly: true, ct),
-            await AccountingRules.RateOnAsync(context, AppClock.Today, ct), company.VatPercent);
+            await AccountingRules.CurrentRateAsync(context, ct), company.VatPercent);
     }
 
     public async Task<Result<CompanyProfileDto>> SaveCompanyAsync(CompanyProfileDto dto, CancellationToken ct)

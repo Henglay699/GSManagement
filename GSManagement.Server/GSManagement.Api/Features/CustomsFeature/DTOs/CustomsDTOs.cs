@@ -27,11 +27,14 @@ public record CargoLineDto(
     int Id, int LineNo, string Description, string? PoNo, string? StyleNo, string? HsCode, string? Material,
     decimal Quantity, string? Unit, decimal Ctns, decimal Cbm, decimal NetWeightKg, decimal GrossWeightKg,
     decimal UnitPrice, decimal Amount,
-    int? CdcItemId, string? CdcRef, string? CdcName, decimal? CdcBalanceAfter, string? OverrideReason, string? OverrideBy);
+    int? CdcItemId, string? CdcRef, string? CdcName, decimal? CdcBalanceAfter, string? OverrideReason, string? OverrideBy,
+    string? HsDescription, string? PackageType, string? CustomsProcedure, string? Remarks);
 
 public record CargoInvoiceDto(
     int Id, string InvoiceNo, DateOnly? InvoiceDate, string? Description, string Currency, int? Packages, decimal? GrossWeightKg,
-    decimal? NetWeightKg, decimal? Cbm, decimal Amount, List<CargoLineDto> Lines);
+    decimal? NetWeightKg, decimal? Cbm, decimal Amount, List<CargoLineDto> Lines,
+    /// <summary>The CDC master list the invoice draws on (import), and its number.</summary>
+    int? CdcMasterListId, string? CdcNo);
 
 public record ContainerDto(int Id, string ContainerNo, string? Size, string? LinerSeal, string? CustomsSeal, string? TruckNo);
 
@@ -60,10 +63,12 @@ public record ShipmentCustomsDto(
 
 public record SaveCargoLineDto(string Description, string? PoNo, string? StyleNo, string? HsCode, string? Material,
     decimal Quantity, string? Unit, decimal Ctns, decimal Cbm, decimal NetWeightKg, decimal GrossWeightKg, decimal UnitPrice,
-    int? CdcItemId, string? OverrideReason);
+    int? CdcItemId, string? OverrideReason,
+    string? HsDescription = null, string? PackageType = null, string? CustomsProcedure = null, string? Remarks = null);
 
+/// <summary>CdcMasterListId: import only; required when a line takes a CDC item, and every item must be on it.</summary>
 public record SaveCargoInvoiceDto(string InvoiceNo, DateOnly? InvoiceDate, string? Description, string? Currency, int? Packages,
-    decimal? GrossWeightKg, List<SaveCargoLineDto> Lines);
+    decimal? GrossWeightKg, List<SaveCargoLineDto> Lines, int? CdcMasterListId = null);
 
 public record SaveContainerDto(string ContainerNo, string? Size, string? LinerSeal, string? CustomsSeal, string? TruckNo);
 
@@ -84,21 +89,33 @@ public record IssueDocumentsDto(List<BillingDocType>? Types);
 public record CdcItemDto(
     int Id, int LineNo, string DeclareRef, CdcCategory Category, string Name, string? NewOrUsed, string Unit,
     decimal ApprovedQty, decimal UnitPrice, string? Remarks, decimal OpeningImportedQty,
-    decimal ImportedQty, decimal Balance, decimal BalancePercent, string Condition, bool IsActive, int UsageCount);
+    decimal ImportedQty, decimal Balance, decimal BalancePercent, string Condition, bool IsActive, int UsageCount,
+    string? HsCode, string? OriginCountry, string? SerialNo, string? Model, decimal? NetWeightKg, string? Marks);
 
-public record CdcListDto(int ClientId, string ClientName, string? CdcNo, DateOnly? CdcValidUntil, bool CanEdit,
-    List<CdcItemDto> Items, int CheckCount, int OverCount);
+/// <summary>One of a client's master lists, with counts of its active items.</summary>
+public record CdcMasterListDto(int Id, string CdcNo, DateOnly? ApprovedDate, DateOnly? ValidUntil, bool IsOpen, string? Notes,
+    int ItemCount, int CheckCount, int OverCount, bool Used);
+
+public record SaveCdcMasterListDto(string CdcNo, DateOnly? ApprovedDate, DateOnly? ValidUntil, string? Notes, bool IsOpen = true);
+
+/// <summary>A client's master lists, and the items of the one asked for (ListId; null when it has none).</summary>
+public record CdcListDto(int ClientId, string ClientName, bool CanEdit, List<CdcMasterListDto> Lists,
+    int? ListId, List<CdcItemDto> Items, int CheckCount, int OverCount);
 
 public record CdcUsageDto(int ShipmentId, string JobNo, string InvoiceNo, DateOnly? InvoiceDate, decimal Quantity,
     string? OverrideReason, bool Cancelled);
 
-public record CdcItemDetailDto(CdcItemDto Item, List<CdcUsageDto> Usage);
+public record CdcItemDetailDto(CdcItemDto Item, string CdcNo, List<CdcUsageDto> Usage);
 
-public record SaveCdcItemDto(int LineNo, string DeclareRef, CdcCategory Category, string Name, string? NewOrUsed, string Unit,
-    decimal ApprovedQty, decimal UnitPrice, string? Remarks, decimal OpeningImportedQty, bool IsActive = true);
+/// <summary>DeclareRef (the CDC item no.) may be blank: the next number of the category is given.</summary>
+public record SaveCdcItemDto(int LineNo, string? DeclareRef, CdcCategory Category, string Name, string? NewOrUsed, string Unit,
+    decimal ApprovedQty, decimal UnitPrice, string? Remarks, decimal OpeningImportedQty, bool IsActive = true,
+    string? HsCode = null, string? OriginCountry = null, string? SerialNo = null, string? Model = null,
+    decimal? NetWeightKg = null, string? Marks = null);
 
-/// <summary>For the invoice-line picker: items with their balance before this job.</summary>
-public record CdcOptionDto(int Id, string DeclareRef, string Name, string Unit, CdcCategory Category, decimal Balance);
+/// <summary>For the invoice-line picker: items of the open lists with their balance before this job.</summary>
+public record CdcOptionDto(int Id, int MasterListId, string CdcNo, string DeclareRef, string Name, string Unit, CdcCategory Category, decimal Balance,
+    decimal UnitPrice, string? HsCode);
 
 public record CdcImportRowDto(int SheetRow, string DeclareRef, string Name, CdcCategory Category, string Unit, decimal ApprovedQty,
     decimal OpeningImportedQty, string Action);

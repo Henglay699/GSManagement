@@ -123,24 +123,65 @@ public class ShipmentService(
         var list = await Full(context.Shipments.AsNoTracking().Where(s => ids.Contains(s.Id))).ToListAsync(ct);
         var docs = await CustomsQueries.DocumentsForAsync(context, list.SelectMany(s => s.Declarations).Select(d => d.Id), ct);
         var onLeave = await OnLeaveAsync(AppClock.Today, ct);
+        var lines = await LineSummariesAsync(ids, ct);
         var byId = list.ToDictionary(s => s.Id);
-        return ids.Where(byId.ContainsKey).Select(id => ToRow(byId[id], docs, viewer, onLeave)).ToList();
+        return ids.Where(byId.ContainsKey).Select(id => ToRow(byId[id], docs, viewer, onLeave, lines.GetValueOrDefault(id))).ToList();
     }
 
-    /// <summary>Completed shipments of the set whose declarations still have documents to issue.</summary>
+    /// <summary>What a row shows of a shipment's invoice lines: their totals and the first line.</summary>
+    private sealed record LineSummary(decimal NetWeightKg, decimal Quantity, decimal Ctns, decimal Amount,
+        string? PoNo, string? StyleNo, string? HsCode, decimal? UnitPrice, string? Description);
+
+    /// <summary>
+    /// The lines' totals and first line for each shipment, worked out by the database: a row needs
+    /// these few figures, not every line (an invoice can have hundreds).
+    /// </summary>
+    private async Task<Dictionary<int, LineSummary>> LineSummariesAsync(ICollection<int> shipmentIds, CancellationToken ct)
+    {
+        if (shipmentIds.Count == 0) return [];
+        var ids = shipmentIds.Distinct().ToList();
+        var totals = await context.CargoInvoiceLines.AsNoTracking()
+            .Where(l => ids.Contains(l.CargoInvoice.ShipmentId))
+            .GroupBy(l => l.CargoInvoice.ShipmentId)
+            .Select(g => new { Id = g.Key, Net = g.Sum(l => l.NetWeightKg), Qty = g.Sum(l => l.Quantity), Ctns = g.Sum(l => l.Ctns), Amount = g.Sum(l => l.Amount) })
+            .ToListAsync(ct);
+        // Line 1 of each invoice (lines are numbered from 1); the first invoice's one is the row's.
+        var firsts = (await context.CargoInvoiceLines.AsNoTracking()
+                .Where(l => ids.Contains(l.CargoInvoice.ShipmentId) && l.LineNo == 1)
+                .Select(l => new { l.CargoInvoice.ShipmentId, l.CargoInvoice.SortOrder, l.CargoInvoiceId, l.PoNo, l.StyleNo, l.HsCode, l.UnitPrice, l.Description })
+                .ToListAsync(ct))
+            .GroupBy(l => l.ShipmentId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(l => l.SortOrder).ThenBy(l => l.CargoInvoiceId).First());
+        return totals.ToDictionary(t => t.Id, t =>
+        {
+            var f = firsts.GetValueOrDefault(t.Id);
+            return new LineSummary(t.Net, t.Qty, t.Ctns, t.Amount, f?.PoNo, f?.StyleNo, f?.HsCode, f?.UnitPrice, f?.Description);
+        });
+    }
+
+    /// <summary>
+    /// Completed shipments of the set with a declaration that isn't fully invoiced: it has no billable
+    /// charge yet, or a billable kind of charge (service → tax invoice, reimbursement → disbursement,
+    /// debit note → debit note) without its issued document. The same test as CustomsQueries.Totals'
+    /// "Invoiced", asked of the database instead of loading every declaration and its charges.
+    /// A completed shipment with no declaration has nothing to bill yet: it isn't counted.
+    /// </summary>
     private async Task<HashSet<int>> NotInvoicedAsync(IQueryable<Shipment> completed, CancellationToken ct)
     {
-        var declarations = await context.CustomsDeclarations.AsNoTracking()
-            .Where(d => completed.Select(s => s.Id).Contains(d.ShipmentId))
-            .Include(d => d.Charges)
+        var docs = context.BillingDocuments.Where(b => b.Status == BillingDocStatus.Issued);
+        var ids = await completed
+            .Where(s => s.Declarations.Any(d =>
+                !d.Charges.Any(c => (c.Category == ChargeCategory.Service || c.Category == ChargeCategory.Reimbursement
+                                     || c.Category == ChargeCategory.DebitNote) && c.Amount > 0)
+                || (d.Charges.Any(c => c.Category == ChargeCategory.Service && c.Amount > 0)
+                    && !docs.Any(b => b.DeclarationId == d.Id && b.Type == BillingDocType.TaxInvoice))
+                || (d.Charges.Any(c => c.Category == ChargeCategory.Reimbursement && c.Amount > 0)
+                    && !docs.Any(b => b.DeclarationId == d.Id && b.Type == BillingDocType.Disbursement))
+                || (d.Charges.Any(c => c.Category == ChargeCategory.DebitNote && c.Amount > 0)
+                    && !docs.Any(b => b.DeclarationId == d.Id && b.Type == BillingDocType.DebitNote))))
+            .Select(s => s.Id)
             .ToListAsync(ct);
-        var docs = await CustomsQueries.DocumentsForAsync(context, declarations.Select(d => d.Id), ct);
-        var ids = completed.Select(s => s.Id).ToList();
-        var result = new HashSet<int>();
-        foreach (var g in declarations.GroupBy(d => d.ShipmentId))
-            if (g.Any(d => !CustomsQueries.Totals(d, docs[d.Id], 0).Invoiced)) result.Add(g.Key);
-        // A completed shipment with no declaration has nothing to bill yet: it isn't counted.
-        return result;
+        return ids.ToHashSet();
     }
 
     public async Task<Result<ShipmentDetailDto>> GetAsync(ShipmentViewer viewer, int id, CancellationToken ct)
@@ -159,7 +200,7 @@ public class ShipmentService(
         var imported = await CustomsQueries.ImportedAsync(context,
             s.CargoInvoices.SelectMany(i => i.Lines).Where(l => l.CdcItemId != null).Select(l => l.CdcItemId!.Value), null, ct);
         var overriders = await cargo.NamesAsync(s.CargoInvoices.SelectMany(i => i.Lines).Select(l => l.OverrideById), ct);
-        var hasCdc = await context.CdcItems.AnyAsync(i => i.ClientId == s.ClientId && i.IsActive, ct);
+        var hasCdc = await context.CdcItems.AnyAsync(i => i.MasterList.ClientId == s.ClientId && i.MasterList.IsOpen && i.IsActive, ct);
         return Result<ShipmentDetailDto>.Success(ToDetail(s, viewer, history, docs, imported, overriders, hasCdc));
     }
 
@@ -167,7 +208,8 @@ public class ShipmentService(
     {
         var q = Visible(viewer);
         async Task<List<string>> Distinct(IQueryable<string?> values) =>
-            (await values.Where(v => v != null && v != "").Distinct().Take(300).ToListAsync(ct))
+            // Ordered before the limit, so the same 300 come back every time.
+            (await values.Where(v => v != null && v != "").Distinct().OrderBy(v => v).Take(300).ToListAsync(ct))
             .Select(v => v!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(v => v).ToList();
         return new ShipmentSuggestionsDto(
             await Distinct(q.Select(s => s.ConsigneeName)), await Distinct(q.Select(s => s.ForwarderName)),
@@ -651,15 +693,16 @@ public class ShipmentService(
             : await Full(context.Shipments.AsNoTracking().Where(s => completedIds.Contains(s.Id))).ToListAsync(ct);
         var docs = await CustomsQueries.DocumentsForAsync(context,
             open.Concat(completed).SelectMany(s => s.Declarations).Select(d => d.Id), ct);
+        var lines = await LineSummariesAsync(open.Concat(completed).Select(s => s.Id).ToList(), ct);
 
-        var items = open.Select(s => (s, item: ToRow(s, docs, viewer, onLeave))).ToList();
+        var items = open.Select(s => (s, item: ToRow(s, docs, viewer, onLeave, lines.GetValueOrDefault(s.Id)))).ToList();
         bool Mine((Shipment s, PlanRowDto item) x) => EffectiveOwnerId(x.s) == uid || x.item.Covering;
         var responsible = items.Where(Mine).ToList();
 
         var waiting = responsible.Select(x => x.item)
             .OrderBy(i => i.Direction == ShipmentDirection.Import ? i.Eta ?? DateOnly.MaxValue : i.Etd ?? DateOnly.MaxValue)
             .ToList();
-        var toInvoice = completed.Select(s => ToRow(s, docs, viewer, onLeave)).OrderBy(i => i.ArriveFty ?? i.Atd).ToList();
+        var toInvoice = completed.Select(s => ToRow(s, docs, viewer, onLeave, lines.GetValueOrDefault(s.Id))).OrderBy(i => i.ArriveFty ?? i.Atd).ToList();
         var arriving = responsible.Count(x => x.s.Direction == ShipmentDirection.Import && x.s.Import?.Ata is null &&
                                               x.s.Eta >= today && x.s.Eta <= today.AddDays(3));
 
@@ -708,16 +751,18 @@ public class ShipmentService(
                 $"{p.Title ?? PaperLabel(p.Type)} {(left < 0 ? "expired" : $"expires {(left == 0 ? "today" : $"in {left} day{(left == 1 ? "" : "s")}")}")}",
                 $"{p.CompanyName} · {p.ValidUntil:d MMM yyyy}", $"/clients/{p.ClientId}?tab=papers", left < 0 ? "danger" : left <= 30 ? "warning" : "info"));
         }
-        var cdc = await context.Clients.AsNoTracking()
-            .Where(c => c.IsActive && c.CdcValidUntil != null && c.CdcValidUntil <= horizon)
-            .Where(c => paperClients == null || paperClients.Contains(c.Id))
-            .Select(c => new { c.Id, c.CompanyName, c.CdcNo, c.CdcValidUntil })
+        // Open master lists only: closing a list once its balance is used up silences it.
+        var cdc = await context.CdcMasterLists.AsNoTracking()
+            .Where(l => l.IsOpen && l.Client.IsActive && l.ValidUntil != null && l.ValidUntil <= horizon)
+            .Where(l => paperClients == null || paperClients.Contains(l.ClientId))
+            .OrderBy(l => l.ValidUntil)
+            .Select(l => new { l.ClientId, l.Client.CompanyName, l.CdcNo, l.ValidUntil })
             .ToListAsync(ct);
         foreach (var c in cdc)
         {
-            var left = c.CdcValidUntil!.Value.DayNumber - today.DayNumber;
+            var left = c.ValidUntil!.Value.DayNumber - today.DayNumber;
             alerts.Add(new WorkAlertDto("paper", left < 0 ? "CDC master list expired" : $"CDC master list expires in {left} days",
-                $"{c.CompanyName}{(c.CdcNo is null ? "" : $" · {c.CdcNo}")}", $"/clients/{c.Id}?tab=papers", left < 0 ? "danger" : "warning"));
+                $"{c.CompanyName} · {c.CdcNo}", $"/cdc?clientId={c.ClientId}", left < 0 ? "danger" : "warning"));
         }
         var expiringPapers = alerts.Count;
         foreach (var (s, _) in responsible)
@@ -748,12 +793,15 @@ public class ShipmentService(
         return q;
     }
 
-    /// <summary>Everything a row of the Shipping Plans shows.</summary>
+    /// <summary>
+    /// What a row of the Shipping Plans needs loaded. Invoice lines are left out: their totals and
+    /// first line come from LineSummariesAsync.
+    /// </summary>
     private static IQueryable<Shipment> Full(IQueryable<Shipment> q) =>
         q.Include(s => s.Client).ThenInclude(c => c.Operators).ThenInclude(o => o.User)
          .Include(s => s.Owner)
          .Include(s => s.ClearancePort)
-         .Include(s => s.CargoInvoices).ThenInclude(i => i.Lines)
+         .Include(s => s.CargoInvoices)
          .Include(s => s.ContainerList)
          .Include(s => s.Declarations).ThenInclude(d => d.Charges)
          .AsSplitQuery();
@@ -766,6 +814,7 @@ public class ShipmentService(
             .Include(s => s.ClearancePort)
             .Include(s => s.Documents).ThenInclude(d => d.UploadedBy)
             .Include(s => s.CargoInvoices).ThenInclude(i => i.Lines).ThenInclude(l => l.CdcItem)
+            .Include(s => s.CargoInvoices).ThenInclude(i => i.CdcMasterList)
             .Include(s => s.ContainerList)
             .Include(s => s.Declarations).ThenInclude(d => d.Charges)
             .AsSplitQuery();
@@ -805,14 +854,13 @@ public class ShipmentService(
         return all.Any(x => x.ToIssue.Count > 0) ? "To issue" : "No charges";
     }
 
-    private static PlanRowDto ToRow(Shipment s, ILookup<int, BillingDocument> docs, ShipmentViewer viewer, Dictionary<int, DateOnly> onLeave)
+    private static PlanRowDto ToRow(Shipment s, ILookup<int, BillingDocument> docs, ShipmentViewer viewer, Dictionary<int, DateOnly> onLeave,
+        LineSummary? lines)
     {
         var stages = Stages.Of(s);
         var current = stages.FirstOrDefault(x => !x.Complete);
         var owner = EffectiveOwner(s);
         var covering = owner is not null && owner.Id != viewer.UserId && onLeave.ContainsKey(owner.Id) && IsOperator(viewer, s);
-        var lines = s.CargoInvoices.SelectMany(i => i.Lines).ToList();
-        var first = lines.FirstOrDefault();
         var decls = s.Declarations.OrderBy(d => d.DeclarationDate).ToList();
         return new PlanRowDto(
             s.Id, s.JobNo, s.Direction, s.Freight, s.LoadType, s.ClientId, s.Client.CompanyName, s.Client.Code,
@@ -829,9 +877,9 @@ public class ShipmentService(
             s.Quantity, s.QuantityUnit, s.ShipperName, s.ConsigneeName,
             s.Direction == ShipmentDirection.Import ? s.Import?.OriginCountry : s.Export?.DestinationCountry,
             s.BookingNo, s.Export?.Crd, s.ThcHblNo, s.ThcHblDate, s.ThcHblAmount, s.Vessel, s.VoyageNo, s.Export?.CoForm, s.Export?.CoNumber, s.Export?.CoStatus,
-            lines.Sum(l => l.NetWeightKg), s.GrossWeightKg, s.Cbm,
-            first?.PoNo, first?.StyleNo, first?.HsCode, lines.Sum(l => l.Quantity), lines.Sum(l => l.Ctns), first?.UnitPrice,
-            lines.Sum(l => l.Amount), first?.Description, s.Export?.EtdPort, s.Notes,
+            lines?.NetWeightKg ?? 0, s.GrossWeightKg, s.Cbm,
+            lines?.PoNo, lines?.StyleNo, lines?.HsCode, lines?.Quantity ?? 0, lines?.Ctns ?? 0, lines?.UnitPrice,
+            lines?.Amount ?? 0, lines?.Description, s.Export?.EtdPort, s.Notes,
             Person(owner), covering, covering ? owner!.UserName : null, s.StageChangedAt);
     }
 
@@ -933,7 +981,7 @@ public class ShipmentService(
         ["client"] = s.ClientId.ToString(),
         ["freight"] = $"{s.Freight}/{s.LoadType}",
         ["parties"] = $"{s.ShipperName}|{s.ConsigneeName}|{s.ForwarderName}|{s.BrokerName}",
-        ["cargo invoices"] = string.Join(",", s.CargoInvoices.Select(i => $"{i.InvoiceNo}:{i.Amount}:{i.Lines.Count}")),
+        ["cargo invoices"] = string.Join(",", s.CargoInvoices.Select(i => $"{i.InvoiceNo}:{i.Amount}:{i.Lines.Count}:{i.CdcMasterListId}")),
         ["containers"] = s.Containers,
         ["HBL"] = $"{s.HblNo}|{s.HblDate}",
         ["booking"] = s.BookingNo,

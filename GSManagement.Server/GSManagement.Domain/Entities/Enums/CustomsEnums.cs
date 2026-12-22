@@ -47,5 +47,9 @@ public enum StatementKind
 
 public enum PaymentMethod { Cash, BankTransfer, Cheque }
 
-/// <summary>The three parts of a QIP / CDC master list.</summary>
-public enum CdcCategory { Machinery, RawMaterial, Accessory }
+/// <summary>
+/// The parts of a QIP / CDC master list, in the order of their Roman numeral (I, II, III…), which
+/// starts every item's CDC item no. (I-1, II-1…). Customs' upload template codes them MACH_EQUP,
+/// RAW, ACC, CONS_MATR, CHEM_MATR and OTHERS. Stored by name, so new values go at the end.
+/// </summary>
+public enum CdcCategory { Machinery, RawMaterial, Accessory, ConstructionMaterial, ChemicalMaterial, Other }

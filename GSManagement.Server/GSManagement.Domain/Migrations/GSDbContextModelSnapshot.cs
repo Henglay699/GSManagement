@@ -279,6 +279,9 @@ namespace GSManagement.Domain.Migrations
                         .HasPrecision(14, 3)
                         .HasColumnType("numeric(14,3)");
 
+                    b.Property<int?>("CdcMasterListId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ClientId")
                         .HasColumnType("integer");
 
@@ -318,6 +321,8 @@ namespace GSManagement.Domain.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CdcMasterListId");
+
                     b.HasIndex("ShipmentId");
 
                     b.HasIndex("ClientId", "InvoiceNo")
@@ -352,6 +357,10 @@ namespace GSManagement.Domain.Migrations
                         .HasPrecision(14, 3)
                         .HasColumnType("numeric(14,3)");
 
+                    b.Property<string>("CustomsProcedure")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -364,6 +373,10 @@ namespace GSManagement.Domain.Migrations
                     b.Property<string>("HsCode")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("HsDescription")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<int>("LineNo")
                         .HasColumnType("integer");
@@ -383,6 +396,10 @@ namespace GSManagement.Domain.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<string>("PackageType")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<string>("PoNo")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -390,6 +407,10 @@ namespace GSManagement.Domain.Migrations
                     b.Property<decimal>("Quantity")
                         .HasPrecision(14, 3)
                         .HasColumnType("numeric(14,3)");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("StyleNo")
                         .HasMaxLength(60)
@@ -436,9 +457,6 @@ namespace GSManagement.Domain.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<int>("ClientId")
-                        .HasColumnType("integer");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -446,6 +464,10 @@ namespace GSManagement.Domain.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<string>("HsCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -455,10 +477,25 @@ namespace GSManagement.Domain.Migrations
                     b.Property<int>("LineNo")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Marks")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("MasterListId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<decimal?>("NetWeightKg")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)");
 
                     b.Property<string>("NewOrUsed")
                         .HasMaxLength(20)
@@ -468,9 +505,17 @@ namespace GSManagement.Domain.Migrations
                         .HasPrecision(14, 3)
                         .HasColumnType("numeric(14,3)");
 
+                    b.Property<string>("OriginCountry")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
                     b.Property<string>("Remarks")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<string>("SerialNo")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("Unit")
                         .IsRequired()
@@ -483,13 +528,57 @@ namespace GSManagement.Domain.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClientId", "DeclareRef")
+                    b.HasIndex("MasterListId", "DeclareRef")
                         .IsUnique();
 
                     b.ToTable("CdcItems", t =>
                         {
                             t.HasCheckConstraint("CK_CdcItems_NonNegative", "\"ApprovedQty\" >= 0 AND \"OpeningImportedQty\" >= 0");
                         });
+                });
+
+            modelBuilder.Entity("GSManagement.Domain.Entities.CdcMasterList", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly?>("ApprovedDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("CdcNo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsOpen")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ValidUntil");
+
+                    b.HasIndex("ClientId", "CdcNo")
+                        .IsUnique();
+
+                    b.ToTable("CdcMasterLists");
                 });
 
             modelBuilder.Entity("GSManagement.Domain.Entities.Client", b =>
@@ -511,13 +600,6 @@ namespace GSManagement.Domain.Migrations
                     b.Property<string>("BusinessType")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
-
-                    b.Property<string>("CdcNo")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<DateOnly?>("CdcValidUntil")
-                        .HasColumnType("date");
 
                     b.Property<string>("Code")
                         .HasMaxLength(20)
@@ -1690,6 +1772,11 @@ namespace GSManagement.Domain.Migrations
 
             modelBuilder.Entity("GSManagement.Domain.Entities.CargoInvoice", b =>
                 {
+                    b.HasOne("GSManagement.Domain.Entities.CdcMasterList", "CdcMasterList")
+                        .WithMany()
+                        .HasForeignKey("CdcMasterListId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GSManagement.Domain.Entities.Client", null)
                         .WithMany()
                         .HasForeignKey("ClientId")
@@ -1701,6 +1788,8 @@ namespace GSManagement.Domain.Migrations
                         .HasForeignKey("ShipmentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("CdcMasterList");
 
                     b.Navigation("Shipment");
                 });
@@ -1730,8 +1819,19 @@ namespace GSManagement.Domain.Migrations
 
             modelBuilder.Entity("GSManagement.Domain.Entities.CdcItem", b =>
                 {
+                    b.HasOne("GSManagement.Domain.Entities.CdcMasterList", "MasterList")
+                        .WithMany("Items")
+                        .HasForeignKey("MasterListId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("MasterList");
+                });
+
+            modelBuilder.Entity("GSManagement.Domain.Entities.CdcMasterList", b =>
+                {
                     b.HasOne("GSManagement.Domain.Entities.Client", "Client")
-                        .WithMany()
+                        .WithMany("CdcLists")
                         .HasForeignKey("ClientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -1964,7 +2064,7 @@ namespace GSManagement.Domain.Migrations
 
                             b1.HasIndex("Etd");
 
-                            b1.ToTable("ShipmentExportDetails");
+                            b1.ToTable("ShipmentExportDetails", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("ShipmentId");
@@ -1997,7 +2097,7 @@ namespace GSManagement.Domain.Migrations
 
                             b1.HasKey("ShipmentId");
 
-                            b1.ToTable("ShipmentImportDetails");
+                            b1.ToTable("ShipmentImportDetails", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("ShipmentId");
@@ -2081,8 +2181,15 @@ namespace GSManagement.Domain.Migrations
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("GSManagement.Domain.Entities.CdcMasterList", b =>
+                {
+                    b.Navigation("Items");
+                });
+
             modelBuilder.Entity("GSManagement.Domain.Entities.Client", b =>
                 {
+                    b.Navigation("CdcLists");
+
                     b.Navigation("Operators");
                 });
 

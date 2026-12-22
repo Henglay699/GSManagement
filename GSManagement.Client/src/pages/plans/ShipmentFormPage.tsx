@@ -44,7 +44,7 @@ import { COUNTRIES } from "../../lib/countries";
 import { fmtQty } from "../../lib/customs";
 import { paths } from "../../lib/paths";
 import { Permission } from "../../lib/permissions";
-import { FIELD_TAB, emptyForm, fromDetail, lineTotals, stagesOf, toDto, type PlanForm } from "../../lib/planForm";
+import { emptyForm, fieldTab, fromDetail, lineTotals, stagesOf, toDto, type PlanForm } from "../../lib/planForm";
 import { PlanFormContext, boxClass } from "../../lib/planFormContext";
 import {
   CLEARANCE_LABEL,
@@ -85,6 +85,21 @@ const stepTitles = (imp: boolean) =>
   imp
     ? ["Shipment Information", "Item, Costing & Forwarding", "Origin, Destination & Vessel", "Weights & Declaration"]
     : ["Shipment Information", "Cargo, Pricing & FOB", "Booking, Schedule & Vessel", "Customs Declaration"];
+
+/**
+ * The client is the consignee of an import and the shipper of an export. Puts its name there,
+ * replacing only a blank or the name of the client chosen before, never one typed by hand.
+ */
+function withClientParty(f: PlanForm, clients: { id: number; name: string }[], clientId: string, direction: ShipmentDirection): PlanForm {
+  const nameOf = (id: string) => clients.find((c) => String(c.id) === id)?.name ?? "";
+  const before = nameOf(f.clientId).trim().toUpperCase();
+  const mine = (v: string) => !v.trim() || v.trim().toUpperCase() === before;
+  const [own, other] = direction === "Import" ? (["consigneeName", "shipperName"] as const) : (["shipperName", "consigneeName"] as const);
+  const next = { ...f, clientId, direction };
+  if (mine(f[own])) next[own] = nameOf(clientId);
+  if (direction !== f.direction && mine(f[other])) next[other] = "";
+  return next;
+}
 
 /**
  * One import or export shipping plan: an Overview of where it stands, then the four steps of
@@ -153,7 +168,12 @@ export default function ShipmentFormPage() {
   useEffect(() => {
     if (!isNew) return;
     fetchClients({ scope: seeAllClients ? "all" : "mine", pageSize: 500 }).then(
-      (r) => setClients(r.items.map((c) => ({ id: c.id, name: c.companyName, code: c.code }))),
+      (r) => {
+        const all = r.items.map((c) => ({ id: c.id, name: c.companyName, code: c.code }));
+        setClients(all);
+        // Opened for a client already chosen (from its page or the list filter).
+        setForm((f) => (f.clientId ? withClientParty(f, all, f.clientId, f.direction) : f));
+      },
       () => setClients([]),
     );
   }, [isNew, seeAllClients]);
@@ -236,7 +256,7 @@ export default function ShipmentFormPage() {
   const fix = (field: string) => {
     focusAfter.current = field;
     if (canEdit) setEditing(true);
-    setTab((FIELD_TAB[field] ?? 0) as Tab);
+    setTab(fieldTab(field, imp) as Tab);
   };
 
   async function cancelJob() {
@@ -271,17 +291,19 @@ export default function ShipmentFormPage() {
     }
   }
 
-  // A switch of direction or freight resets what no longer applies.
+  // A switch of direction or freight resets what no longer applies. The select has already put its
+  // new value in the form, so the client and direction before it come from this render.
   const pickDirection = (d: string) => {
     const fresh = emptyForm(d as ShipmentDirection, form.clientId);
-    set({ direction: d as ShipmentDirection, material: form.material || fresh.material, quantityUnit: form.quantityUnit || fresh.quantityUnit });
+    setForm((f) => withClientParty({ ...f, direction: form.direction }, clients, f.clientId, d as ShipmentDirection));
+    set({ material: form.material || fresh.material, quantityUnit: form.quantityUnit || fresh.quantityUnit });
   };
   const pickFreight = (f: string) => {
     if (f === "Air") set({ loadType: "None", containers: [] });
     else if (form.loadType === "None") set({ loadType: "Fcl" });
   };
   const pickClient = (v: string) => {
-    if (form.direction === "Export" && !form.shipperName) set({ shipperName: clients.find((c) => String(c.id) === v)?.name ?? "" });
+    setForm((f) => withClientParty({ ...f, clientId: form.clientId }, clients, v, f.direction));
   };
 
   if (loadError)
@@ -308,7 +330,7 @@ export default function ShipmentFormPage() {
   const prevTab = at > 0 ? tabs[at - 1] : null;
   const stepDone = (i: number) => {
     // A step is ticked when none of the current gaps live on it.
-    const gaps = stages.flatMap((x) => x.missing).filter((m) => (FIELD_TAB[m.field] ?? 0) === i);
+    const gaps = stages.flatMap((x) => x.missing).filter((m) => fieldTab(m.field, imp) === i);
     return gaps.length === 0;
   };
   const list = (key: keyof ShipmentSuggestions) => `sg-${key}`;
@@ -316,6 +338,42 @@ export default function ShipmentFormPage() {
   const plain = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
   const autoQty = totals.ctns > 0;
   const autoCbm = totals.cbm > 0;
+  const cargoSection = (
+    <Section title="Cargo" icon={Package}>
+      <SelectField
+        name={imp ? "originCountry" : "destinationCountry"}
+        label={imp ? "Origin Country" : "Destination Country"}
+        placeholder="Select country"
+        options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))}
+      />
+      <Field name="material" label={imp ? "Import Type" : "Export Type"} list="sg-material-all" />
+    </Section>
+  );
+  // The whole shipment's packages and volume: with the items on imports (which fill them in), on
+  // step 1 for exports (often known at booking, before there is an invoice).
+  const totalsSection = (
+    <Section title={imp ? "Shipment Totals" : "Quantity, Unit & CBM"} icon={Ruler} cols={3}>
+      {autoQty ? (
+        <div>
+          <Label htmlFor="f-quantity">{imp ? "Total Packages" : "Quantity"}</Label>
+          <input id="f-quantity" className={boxClass} value={fmtQty(totals.ctns)} disabled title={`From the invoice lines' ${imp ? "Pkgs" : "CTNS"}`} />
+          <p className="mt-1 text-[11px] text-fg-3">Automatic, from the {imp ? "items" : "invoices"}</p>
+        </div>
+      ) : (
+        <Field name="quantity" label={imp ? "Total Packages" : "Quantity"} type="number" />
+      )}
+      <SelectField name="quantityUnit" label={imp ? "Package Unit" : "Unit"} placeholder="Select" options={plain(QUANTITY_UNITS)} />
+      {autoCbm ? (
+        <div>
+          <Label htmlFor="f-cbm">{imp ? "Total CBM" : "CBM"}</Label>
+          <input id="f-cbm" className={boxClass} value={fmtQty(totals.cbm)} disabled />
+          <p className="mt-1 text-[11px] text-fg-3">Automatic, from the {imp ? "items" : "invoices"}</p>
+        </div>
+      ) : (
+        <Field name="cbm" label={imp ? "Total CBM" : "CBM"} type="number" />
+      )}
+    </Section>
+  );
 
   return (
     <PlanFormContext.Provider value={ctx}>
@@ -519,58 +577,35 @@ export default function ShipmentFormPage() {
                     )}
                   </Section>
 
-                  <Section title="Parties" icon={Users}>
-                    <Field name="shipperName" label="Shipper" list={list("shippers")} upper hint={!imp ? "Usually the client (the factory)." : undefined} />
-                    <Field name="consigneeName" label="Consignee" list={list("consignees")} upper />
-                    <Field name="forwarderName" label="Forwarder" list={list("forwarders")} upper />
-                    <Field name="brokerName" label="Customs Broker" list={list("brokers")} upper />
-                  </Section>
+                  <div className="space-y-9">
+                    <Section title="Parties" icon={Users}>
+                      <Field name="shipperName" label="Shipper" list={list("shippers")} upper hint={!imp ? "Usually the client (the factory)." : undefined} />
+                      <Field name="consigneeName" label="Consignee" list={list("consignees")} upper hint={imp ? "Usually the client (the factory)." : undefined} />
+                      <Field name="forwarderName" label="Forwarder" list={list("forwarders")} upper />
+                      <Field name="brokerName" label="Customs Broker" list={list("brokers")} upper />
+                    </Section>
+                    {imp && cargoSection}
+                  </div>
                 </Columns>
 
-                <Columns>
-                  <Section title="Cargo" icon={Package}>
-                    <SelectField
-                      name={imp ? "originCountry" : "destinationCountry"}
-                      label={imp ? "Origin Country" : "Destination Country"}
-                      placeholder="Select country"
-                      options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))}
-                    />
-                    <Field name="material" label={imp ? "Import Type" : "Export Type"} list="sg-material-all" />
-                  </Section>
-
-                  <Section title="Quantity, Unit & CBM" icon={Ruler} cols={3}>
-                    {autoQty ? (
-                      <div>
-                        <Label htmlFor="f-quantity">Quantity</Label>
-                        <input id="f-quantity" className={boxClass} value={fmtQty(totals.ctns)} disabled title={`From the invoice lines' ${imp ? "Pkgs" : "CTNS"}`} />
-                        <p className="mt-1 text-[11px] text-fg-3">Automatic, from the invoices</p>
-                      </div>
-                    ) : (
-                      <Field name="quantity" label="Quantity" type="number" />
-                    )}
-                    <SelectField name="quantityUnit" label="Unit" placeholder="Select" options={plain(QUANTITY_UNITS)} />
-                    {autoCbm ? (
-                      <div>
-                        <Label htmlFor="f-cbm">CBM</Label>
-                        <input id="f-cbm" className={boxClass} value={fmtQty(totals.cbm)} disabled />
-                        <p className="mt-1 text-[11px] text-fg-3">Automatic, from the invoices</p>
-                      </div>
-                    ) : (
-                      <Field name="cbm" label="CBM" type="number" />
-                    )}
-                  </Section>
-                </Columns>
+                {!imp && (
+                  <Columns>
+                    {cargoSection}
+                    {totalsSection}
+                  </Columns>
+                )}
               </div>
             )}
 
             {/* Step 2 */}
             {tab === 1 && (
-              <div id="f-invoices" tabIndex={-1} className="outline-none">
+              <div id="f-invoices" tabIndex={-1} className="space-y-9 outline-none">
                 {!form.clientId ? (
                   <Alert tone="info">Choose the client on step 1 first.</Alert>
                 ) : (
                   <ItemsSection stored={stored} canOverride={canOverride} />
                 )}
+                {imp && form.clientId && totalsSection}
               </div>
             )}
 

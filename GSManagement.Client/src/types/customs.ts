@@ -6,7 +6,7 @@ export type BillingDocType = "TaxInvoice" | "Disbursement" | "DebitNote";
 export type BillingDocStatus = "Issued" | "Void";
 export type StatementKind = "Invoice" | "DebitNote";
 export type PaymentMethod = "Cash" | "BankTransfer" | "Cheque";
-export type CdcCategory = "Machinery" | "RawMaterial" | "Accessory";
+export type CdcCategory = "Machinery" | "RawMaterial" | "Accessory" | "ConstructionMaterial" | "ChemicalMaterial" | "Other";
 export type CdcCondition = "OK" | "CHECK" | "OVER";
 
 /* ------------------------------- Settings ------------------------------- */
@@ -81,6 +81,10 @@ export interface CargoLine {
   cdcBalanceAfter?: number | null;
   overrideReason?: string | null;
   overrideBy?: string | null;
+  hsDescription?: string | null;
+  packageType?: string | null;
+  customsProcedure?: string | null;
+  remarks?: string | null;
 }
 
 export interface CargoInvoice {
@@ -95,6 +99,9 @@ export interface CargoInvoice {
   cbm?: number | null;
   amount: number;
   lines: CargoLine[];
+  /** Import: the CDC master list the invoice draws on, and its number. */
+  cdcMasterListId?: number | null;
+  cdcNo?: string | null;
 }
 
 export interface ShipmentContainerRow {
@@ -189,6 +196,10 @@ export interface SaveCargoLine {
   unitPrice: number;
   cdcItemId?: number | null;
   overrideReason?: string | null;
+  hsDescription?: string | null;
+  packageType?: string | null;
+  customsProcedure?: string | null;
+  remarks?: string | null;
 }
 
 export interface SaveCargoInvoice {
@@ -199,6 +210,8 @@ export interface SaveCargoInvoice {
   packages?: number | null;
   grossWeightKg?: number | null;
   lines: SaveCargoLine[];
+  /** Import: required when a line takes a CDC item; every item must be on this list. */
+  cdcMasterListId?: number | null;
 }
 
 export interface SaveDeclaration {
@@ -246,14 +259,43 @@ export interface CdcItem {
   condition: CdcCondition;
   isActive: boolean;
   usageCount: number;
+  hsCode?: string | null;
+  originCountry?: string | null;
+  serialNo?: string | null;
+  model?: string | null;
+  netWeightKg?: number | null;
+  marks?: string | null;
+}
+
+export interface CdcMasterList {
+  id: number;
+  cdcNo: string;
+  approvedDate?: string | null;
+  validUntil?: string | null;
+  isOpen: boolean;
+  notes?: string | null;
+  itemCount: number;
+  checkCount: number;
+  overCount: number;
+  /** Some item is on an invoice: the list can be closed but not deleted. */
+  used: boolean;
+}
+
+export interface SaveCdcMasterList {
+  cdcNo: string;
+  approvedDate?: string | null;
+  validUntil?: string | null;
+  notes?: string | null;
+  isOpen: boolean;
 }
 
 export interface CdcList {
   clientId: number;
   clientName: string;
-  cdcNo?: string | null;
-  cdcValidUntil?: string | null;
   canEdit: boolean;
+  lists: CdcMasterList[];
+  /** The list whose items are shown; null when the client has none. */
+  listId?: number | null;
   items: CdcItem[];
   checkCount: number;
   overCount: number;
@@ -271,12 +313,14 @@ export interface CdcUsage {
 
 export interface CdcItemDetail {
   item: CdcItem;
+  cdcNo: string;
   usage: CdcUsage[];
 }
 
 export interface SaveCdcItem {
   lineNo: number;
-  declareRef: string;
+  /** The CDC item no. (I-1, II-3…); blank gives the next number of the category. */
+  declareRef?: string | null;
   category: CdcCategory;
   name: string;
   newOrUsed?: string | null;
@@ -286,15 +330,26 @@ export interface SaveCdcItem {
   remarks?: string | null;
   openingImportedQty: number;
   isActive: boolean;
+  hsCode?: string | null;
+  originCountry?: string | null;
+  serialNo?: string | null;
+  model?: string | null;
+  netWeightKg?: number | null;
+  marks?: string | null;
 }
 
 export interface CdcOption {
   id: number;
+  masterListId: number;
+  cdcNo: string;
   declareRef: string;
   name: string;
   unit: string;
   category: CdcCategory;
   balance: number;
+  /** Unit price on the master list: a hint for the invoice line, which may differ. */
+  unitPrice: number;
+  hsCode?: string | null;
 }
 
 export interface CdcImportResult {

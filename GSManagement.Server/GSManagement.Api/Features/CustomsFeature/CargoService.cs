@@ -39,7 +39,7 @@ public class CargoService(GSDbContext context)
         var invoices = s.CargoInvoices.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => ToDto(i, imported, overriders)).ToList();
         var containers = s.ContainerList.OrderBy(c => c.Id).Select(ToDto).ToList();
         var declarations = await DeclarationsAsync(viewer, s, ct);
-        var hasCdc = await context.CdcItems.AnyAsync(i => i.ClientId == s.ClientId && i.IsActive, ct);
+        var hasCdc = await context.CdcItems.AnyAsync(i => i.MasterList.ClientId == s.ClientId && i.MasterList.IsOpen && i.IsActive, ct);
         return Result<ShipmentCustomsDto>.Success(new ShipmentCustomsDto(
             s.Id, s.JobNo, s.Direction, s.ClientId, hasCdc, invoices, containers, declarations,
             CanEditCargo(viewer, s), CanEditCharges(viewer, s), viewer.CanManageAccounting, viewer.CanApprove));
@@ -52,7 +52,11 @@ public class CargoService(GSDbContext context)
             l.NetWeightKg, l.GrossWeightKg, l.UnitPrice, l.Amount,
             l.CdcItemId, l.CdcItem?.DeclareRef, l.CdcItem?.Name,
             l.CdcItem is null ? null : CustomsQueries.Balance(l.CdcItem, imported.GetValueOrDefault(l.CdcItem.Id)).Balance,
-            l.OverrideReason, l.OverrideById is int o ? overriders.GetValueOrDefault(o) : null)).ToList());
+            l.OverrideReason, l.OverrideById is int o ? overriders.GetValueOrDefault(o) : null,
+            l.HsDescription, l.PackageType, l.CustomsProcedure, l.Remarks)).ToList(),
+        // Invoices saved before lists were picked per invoice: the list of their items.
+        i.CdcMasterListId ?? i.Lines.Select(l => l.CdcItem?.MasterListId).FirstOrDefault(id => id != null),
+        i.CdcMasterList?.CdcNo);
 
     public static ContainerDto ToDto(ShipmentContainer c) => new(c.Id, c.ContainerNo, c.Size, c.LinerSeal, c.CustomsSeal, c.TruckNo);
 
@@ -83,6 +87,9 @@ public class CargoService(GSDbContext context)
         List<SaveCargoInvoiceDto> invoices, List<SaveContainerDto> containers)
     {
         if (invoices.Count > 50) return "Up to 50 invoices per shipment.";
+        // An import has one commercial invoice, drawing on one CDC master list.
+        if (direction == ShipmentDirection.Import && invoices.Count > 1)
+            return "An import shipment has one invoice. Put all its items on that invoice.";
         var seen = new HashSet<string>();
         foreach (var inv in invoices)
         {
@@ -101,7 +108,16 @@ public class CargoService(GSDbContext context)
                     return $"Invoice {no}: quantities, weights and prices can't be negative.";
                 if (l.CdcItemId is not null && direction == ShipmentDirection.Export)
                     return "CDC master-list items only apply to imports.";
+                if (direction == ShipmentDirection.Import && ImportLineMissing(l) is { Count: > 0 } missing)
+                    return $"Invoice {no}, item {inv.Lines.IndexOf(l) + 1}: enter its {string.Join(", ", missing)}.";
+                if (l.HsDescription is { Length: > 300 } || l.Remarks is { Length: > 500 }
+                    || l.PackageType?.Trim() is { Length: > 10 } || l.CustomsProcedure?.Trim() is { Length: > 20 })
+                    return $"Invoice {no}: a line's HS description, package type, customs procedure or remarks is too long.";
             }
+            if (inv.CdcMasterListId is not null && direction == ShipmentDirection.Export)
+                return "CDC master lists only apply to imports.";
+            if (inv.CdcMasterListId is null && inv.Lines.Any(l => l.CdcItemId is not null))
+                return $"Invoice {no}: choose its CDC master list before picking CDC items.";
         }
         var boxes = new HashSet<string>();
         foreach (var c in containers)
@@ -142,18 +158,42 @@ public class CargoService(GSDbContext context)
             .ToDictionary(g => g.Key, g => g.ToList());
         if (wanted.Count == 0) return (null, over);
 
-        var items = await context.CdcItems.AsNoTracking().Where(i => wanted.Keys.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+        var items = await context.CdcItems.AsNoTracking().Include(i => i.MasterList)
+            .Where(i => wanted.Keys.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
         var current = s.CargoInvoices.SelectMany(i => i.Lines).Where(l => l.CdcItemId != null)
             .GroupBy(l => l.CdcItemId!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
+
+        // Each invoice's master list: the client's, open (a job keeps a list it already uses), and
+        // holding every CDC item the invoice's lines take.
+        var listIds = invoices.Where(i => i.CdcMasterListId is not null).Select(i => i.CdcMasterListId!.Value).Distinct().ToList();
+        var lists = await context.CdcMasterLists.AsNoTracking().Where(l => listIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
+        var usedLists = s.CargoInvoices.Select(i => i.CdcMasterListId)
+            .Concat(s.CargoInvoices.SelectMany(i => i.Lines).Select(l => (int?)l.CdcItem?.MasterListId))
+            .Where(id => id != null).Select(id => id!.Value).ToHashSet();
+        foreach (var inv in invoices.Where(i => i.CdcMasterListId is not null))
+        {
+            var no = inv.InvoiceNo.Trim().ToUpperInvariant();
+            if (!lists.TryGetValue(inv.CdcMasterListId!.Value, out var list) || list.ClientId != clientId)
+                return ($"Invoice {no}: pick one of this client's CDC master lists.", over);
+            if (!list.IsOpen && !usedLists.Contains(list.Id))
+                return ($"Invoice {no}: CDC master list {list.CdcNo} is closed; pick an open one.", over);
+        }
         var others = await CustomsQueries.ImportedAsync(context, wanted.Keys, s.Id == 0 ? null : s.Id, ct);
 
         foreach (var (id, lines) in wanted)
         {
-            if (!items.TryGetValue(id, out var item) || item.ClientId != clientId)
-                return ("Pick CDC items from this client's master list.", over);
+            if (!items.TryGetValue(id, out var item) || item.MasterList.ClientId != clientId)
+                return ("Pick CDC items from this client's master lists.", over);
+            var wrong = invoices.FirstOrDefault(i => i.CdcMasterListId != item.MasterListId && i.Lines.Any(l => l.CdcItemId == id));
+            if (wrong is not null)
+                return ($"Invoice {wrong.InvoiceNo.Trim().ToUpperInvariant()}: {item.DeclareRef} {item.Name} is on CDC master list " +
+                        $"{item.MasterList.CdcNo}, not the list chosen for the invoice.", over);
+            // A job keeps items it already has, even once the item or its list is closed.
             if (!item.IsActive && !current.ContainsKey(id))
-                return ($"CDC item {item.DeclareRef} is no longer active.", over);
+                return ($"CDC item {item.DeclareRef} ({item.MasterList.CdcNo}) is no longer active.", over);
+            if (!item.MasterList.IsOpen && !current.ContainsKey(id))
+                return ($"CDC master list {item.MasterList.CdcNo} is closed; pick {item.DeclareRef} from an open list.", over);
 
             var qty = lines.Sum(l => l.Quantity);
             var (_, balance, _, _) = CustomsQueries.Balance(item, others.GetValueOrDefault(id) + qty);
@@ -166,21 +206,36 @@ public class CargoService(GSDbContext context)
             var keptApproval = had is not null && had.Any(l => l.OverrideReason != null) && qty <= had.Sum(l => l.Quantity);
             var reason = lines.Select(l => Clean(l.OverrideReason)).FirstOrDefault(r => r is not null);
             if (keptApproval && reason is not null) continue;
-            var detail = $"{item.DeclareRef} {item.Name}: {balance + qty:N3} {item.Unit} left, this shipment takes {qty:N3}.";
+            var detail = $"{item.MasterList.CdcNo} {item.DeclareRef} {item.Name}: {balance + qty:N3} {item.Unit} left, this shipment takes {qty:N3}.";
             if (!canApprove) return ($"Over the CDC master list — {detail} Ask the Operations Manager to approve it.", over);
             if (reason is null) return ($"Over the CDC master list — {detail} Give a reason to import it anyway.", over);
         }
 
-        // One reason covers every line of an item.
+        // A line's unit is its CDC item's, never typed; one reason covers every line of an item.
         foreach (var inv in invoices)
             for (var i = 0; i < inv.Lines.Count; i++)
             {
                 var l = inv.Lines[i];
-                if (l.CdcItemId is not int id || Clean(l.OverrideReason) is not null) continue;
-                var reason = wanted[id].Select(x => Clean(x.OverrideReason)).FirstOrDefault(r => r is not null);
-                if (reason is not null) inv.Lines[i] = l with { OverrideReason = reason };
+                if (l.CdcItemId is not int id) continue;
+                var reason = Clean(l.OverrideReason) ?? wanted[id].Select(x => Clean(x.OverrideReason)).FirstOrDefault(r => r is not null);
+                inv.Lines[i] = l with { Unit = items[id].Unit, OverrideReason = reason };
             }
         return (null, over);
+    }
+
+    /// <summary>What an import line must have: CDC item (its unit comes with it), description,
+    /// quantity, net and gross weight, unit price and number of packages (numbers above zero).</summary>
+    private static List<string> ImportLineMissing(SaveCargoLineDto l)
+    {
+        var missing = new List<string>();
+        if (l.CdcItemId is null) missing.Add("CDC item");
+        if (string.IsNullOrWhiteSpace(l.Description)) missing.Add("description");
+        if (l.Quantity <= 0) missing.Add("quantity");
+        if (l.NetWeightKg <= 0) missing.Add("net weight");
+        if (l.GrossWeightKg <= 0) missing.Add("gross weight");
+        if (l.UnitPrice <= 0) missing.Add("unit price");
+        if (l.Ctns <= 0) missing.Add("number of packages");
+        return missing;
     }
 
     /// <summary>
@@ -210,6 +265,7 @@ public class CargoService(GSDbContext context)
                 Description = Clean(inv.Description),
                 Currency = Clean(inv.Currency)?.ToUpperInvariant() ?? "USD",
                 SortOrder = order++,
+                CdcMasterListId = s.Direction == ShipmentDirection.Import ? inv.CdcMasterListId : null,
             };
             var n = 1;
             foreach (var l in inv.Lines)
@@ -237,6 +293,10 @@ public class CargoService(GSDbContext context)
                     CdcItemId = s.Direction == ShipmentDirection.Import ? l.CdcItemId : null,
                     OverrideReason = by is null ? null : reason,
                     OverrideById = by,
+                    HsDescription = Clean(l.HsDescription),
+                    PackageType = Clean(l.PackageType)?.ToUpperInvariant(),
+                    CustomsProcedure = Clean(l.CustomsProcedure),
+                    Remarks = Clean(l.Remarks),
                 });
             }
             invoice.Amount = invoice.Lines.Sum(x => x.Amount);
@@ -419,6 +479,7 @@ public class CargoService(GSDbContext context)
         var q = context.Shipments
             .Include(s => s.Client).ThenInclude(c => c.Operators)
             .Include(s => s.CargoInvoices).ThenInclude(i => i.Lines).ThenInclude(l => l.CdcItem)
+            .Include(s => s.CargoInvoices).ThenInclude(i => i.CdcMasterList)
             .Include(s => s.ContainerList)
             .Include(s => s.Declarations).ThenInclude(d => d.Charges)
             .Include(s => s.Declarations).ThenInclude(d => d.Port)

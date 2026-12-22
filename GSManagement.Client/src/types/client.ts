@@ -18,8 +18,10 @@ export interface Client {
   address?: string | null;
   contactName?: string | null;
   phone?: string | null;
+  /** The open CDC master list that runs out first (read-only: lists are kept on the CDC page). */
   cdcNo?: string | null;
   cdcValidUntil?: string | null; // "YYYY-MM-DD"
+  openCdcLists: number;
   notes?: string | null;
   addressKm?: string | null;
   /** CM per declaration; null = the company default. */
@@ -41,8 +43,6 @@ export interface SaveClientDto {
   address?: string | null;
   contactName?: string | null;
   phone?: string | null;
-  cdcNo?: string | null;
-  cdcValidUntil?: string | null;
   notes?: string | null;
   isActive: boolean;
   addressKm?: string | null;

@@ -5,6 +5,7 @@ using GSManagement.Api.Shared.Utils;
 using GSManagement.Domain.DB;
 using JwtTest.Middlewares.CSRF;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -39,8 +40,17 @@ builder.Services.AddCors(options =>
     });
 });
 
+// PostgreSQL's JIT compiler is off for the app's connections: it is meant for long analytical
+// queries, and on small or not-yet-analyzed tables it spent 0.3–0.9 s compiling each query that
+// then ran in a few milliseconds (the Import Plans took ~3 s to load).
+var postgres = new NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("PostgresSql"));
+if (postgres.Options?.Contains("jit", StringComparison.OrdinalIgnoreCase) is not true)
+    postgres.Options = $"{postgres.Options} -c jit=off".Trim();
+
 builder.Services.AddDbContext<GSDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("PostgresSql")));
+    // Several collections in one query load one SQL query each (not one joined, row-multiplying query).
+    options.UseNpgsql(postgres.ConnectionString,
+        npgsql => npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
 builder.Services.AddJwtAuthServices(builder.Configuration);
 

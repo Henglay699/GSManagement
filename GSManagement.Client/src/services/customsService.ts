@@ -9,6 +9,7 @@ import type {
   CdcItem,
   CdcItemDetail,
   CdcList,
+  CdcMasterList,
   CdcOption,
   ClientBilling,
   CompanyProfile,
@@ -24,6 +25,7 @@ import type {
   PaymentMethod,
   Receipt,
   SaveCdcItem,
+  SaveCdcMasterList,
   SaveCharge,
   SaveDeclaration,
   ShipmentCustoms,
@@ -73,21 +75,29 @@ export const issueDeclaration = async (id: number, types?: BillingDocType[]): Pr
 
 /* ------------------------------- CDC ------------------------------- */
 
-export const fetchCdc = async (clientId: number): Promise<CdcList> => (await api.get("/cdc", { params: { clientId } })).data;
+export const fetchCdc = async (clientId: number, listId?: number | null): Promise<CdcList> =>
+  (await api.get("/cdc", { params: { clientId, listId: listId ?? undefined } })).data;
+export const saveCdcList = async (clientId: number, id: number | null, data: SaveCdcMasterList): Promise<CdcMasterList> =>
+  id
+    ? (await api.put(`/cdc/lists/${id}`, data, { params: { clientId } })).data
+    : (await api.post("/cdc/lists", data, { params: { clientId } })).data;
+export const deleteCdcList = async (id: number): Promise<void> => {
+  await api.delete(`/cdc/lists/${id}`);
+};
 export const fetchCdcOptions = async (clientId: number): Promise<CdcOption[]> =>
   (await api.get("/cdc/options", { params: { clientId } })).data;
 export const fetchCdcItem = async (id: number): Promise<CdcItemDetail> => (await api.get(`/cdc/${id}`)).data;
-export const saveCdcItem = async (clientId: number, id: number | null, data: SaveCdcItem): Promise<CdcItem> =>
-  id ? (await api.put(`/cdc/${id}`, data, { params: { clientId } })).data : (await api.post("/cdc", data, { params: { clientId } })).data;
+export const saveCdcItem = async (listId: number, id: number | null, data: SaveCdcItem): Promise<CdcItem> =>
+  id ? (await api.put(`/cdc/${id}`, data, { params: { listId } })).data : (await api.post("/cdc", data, { params: { listId } })).data;
 export const deleteCdcItem = async (id: number): Promise<void> => {
   await api.delete(`/cdc/${id}`);
 };
-export const importCdc = async (clientId: number, file: File, dryRun: boolean, updateOpening: boolean): Promise<CdcImportResult> => {
+export const importCdc = async (listId: number, file: File, dryRun: boolean, updateOpening: boolean): Promise<CdcImportResult> => {
   const form = new FormData();
   form.append("file", file);
-  return (await api.post("/cdc/import", form, { params: { clientId, dryRun, updateOpening } })).data;
+  return (await api.post("/cdc/import", form, { params: { listId, dryRun, updateOpening } })).data;
 };
-export const exportCdc = (clientId: number) => download("/cdc/export", { clientId }, "CDC master list.xlsx");
+export const exportCdc = (listId: number) => download("/cdc/export", { listId }, "CDC master list.xlsx");
 
 /* ------------------------------- Accounting ------------------------------- */
 

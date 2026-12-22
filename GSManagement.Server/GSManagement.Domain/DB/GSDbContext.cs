@@ -32,6 +32,7 @@ public class GSDbContext(DbContextOptions<GSDbContext> options) : DbContext(opti
     public DbSet<ShipmentContainer> ShipmentContainers => Set<ShipmentContainer>();
     public DbSet<CustomsDeclaration> CustomsDeclarations => Set<CustomsDeclaration>();
     public DbSet<DeclarationCharge> DeclarationCharges => Set<DeclarationCharge>();
+    public DbSet<CdcMasterList> CdcMasterLists => Set<CdcMasterList>();
     public DbSet<CdcItem> CdcItems => Set<CdcItem>();
     public DbSet<BillingDocument> BillingDocuments => Set<BillingDocument>();
     public DbSet<BillingDocumentLine> BillingDocumentLines => Set<BillingDocumentLine>();
@@ -61,6 +62,7 @@ public class GSDbContext(DbContextOptions<GSDbContext> options) : DbContext(opti
         modelBuilder.ApplyConfiguration(new ShipmentContainerConfig());
         modelBuilder.ApplyConfiguration(new CustomsDeclarationConfig());
         modelBuilder.ApplyConfiguration(new DeclarationChargeConfig());
+        modelBuilder.ApplyConfiguration(new CdcMasterListConfig());
         modelBuilder.ApplyConfiguration(new CdcItemConfig());
         modelBuilder.ApplyConfiguration(new BillingDocumentConfig());
         modelBuilder.ApplyConfiguration(new BillingDocumentLineConfig());

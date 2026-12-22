@@ -9,10 +9,10 @@ interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  width?: "sm" | "md" | "lg";
+  width?: "sm" | "md" | "lg" | "xl";
 }
 
-const WIDTH = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl" };
+const WIDTH = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl", xl: "max-w-5xl" };
 
 // Centered dialog; Escape or clicking the backdrop closes it.
 export default function Modal({

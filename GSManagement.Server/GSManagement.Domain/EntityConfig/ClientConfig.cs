@@ -22,7 +22,6 @@ internal class ClientConfig : IEntityTypeConfiguration<Client>
         builder.Property(c => c.Address).HasMaxLength(400);
         builder.Property(c => c.ContactName).HasMaxLength(120);
         builder.Property(c => c.Phone).HasMaxLength(40);
-        builder.Property(c => c.CdcNo).HasMaxLength(60);
         builder.Property(c => c.Notes).HasMaxLength(1000);
         builder.Property(c => c.AddressKm).HasMaxLength(400);
         builder.Property(c => c.CommissionUsd).HasPrecision(16, 2);

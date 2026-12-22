@@ -55,6 +55,7 @@ public class ClientService(GSDbContext context) : IClientService
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .Include(c => c.Operators).ThenInclude(o => o.User)
+            .Include(c => c.CdcLists.Where(l => l.IsOpen))
             .AsSplitQuery()
             .ToListAsync(ct);
 
@@ -218,7 +219,8 @@ public class ClientService(GSDbContext context) : IClientService
 
     private Task<Client?> LoadAsync(int id, CancellationToken ct, bool tracking)
     {
-        var q = _context.Clients.Include(c => c.Operators).ThenInclude(o => o.User).AsQueryable();
+        var q = _context.Clients.Include(c => c.Operators).ThenInclude(o => o.User)
+            .Include(c => c.CdcLists.Where(l => l.IsOpen)).AsSplitQuery().AsQueryable();
         if (!tracking) q = q.AsNoTracking();
         return q.FirstOrDefaultAsync(c => c.Id == id, ct);
     }
@@ -250,13 +252,15 @@ public class ClientService(GSDbContext context) : IClientService
         client.Address = Clean(dto.Address);
         client.ContactName = Clean(dto.ContactName);
         client.Phone = Clean(dto.Phone);
-        client.CdcNo = Clean(dto.CdcNo);
-        client.CdcValidUntil = dto.CdcValidUntil;
         client.Notes = Clean(dto.Notes);
         client.AddressKm = Clean(dto.AddressKm);
         client.CommissionUsd = dto.CommissionUsd is decimal cm ? Math.Max(0, Math.Round(cm, 2)) : null;
         client.IsActive = dto.IsActive;
     }
+
+    /// <summary>The open master list that runs out first (no date counts as last), for the client's badge.</summary>
+    private static CdcMasterList? CurrentCdc(Client c) =>
+        c.CdcLists.Where(l => l.IsOpen).OrderBy(l => l.ValidUntil ?? DateOnly.MaxValue).ThenByDescending(l => l.Id).FirstOrDefault();
 
     private static ClientDto Map(Client c, int viewerId) => new(
         c.Id,
@@ -269,8 +273,9 @@ public class ClientService(GSDbContext context) : IClientService
         c.Address,
         c.ContactName,
         c.Phone,
-        c.CdcNo,
-        c.CdcValidUntil,
+        CurrentCdc(c)?.CdcNo,
+        CurrentCdc(c)?.ValidUntil,
+        c.CdcLists.Count(l => l.IsOpen),
         c.Notes,
         c.AddressKm,
         c.CommissionUsd,

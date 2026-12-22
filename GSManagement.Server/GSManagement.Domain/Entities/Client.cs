@@ -32,10 +32,6 @@ public class Client
     public string? ContactName { get; set; }
     public string? Phone { get; set; }
 
-    /// <summary>QIP master list (CDC) number and how long it is valid.</summary>
-    public string? CdcNo { get; set; }
-    public DateOnly? CdcValidUntil { get; set; }
-
     /// <summary>Address in Khmer, as printed on the tax invoice.</summary>
     public string? AddressKm { get; set; }
 
@@ -48,4 +44,7 @@ public class Client
 
     /// <summary>The operators who handle this client: one primary, any number of backups.</summary>
     public ICollection<ClientOperator> Operators { get; set; } = [];
+
+    /// <summary>Its QIP master lists (CDC), old and current.</summary>
+    public ICollection<CdcMasterList> CdcLists { get; set; } = [];
 }

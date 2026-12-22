@@ -14,8 +14,10 @@ public record ClientDto(
     string? Address,
     string? ContactName,
     string? Phone,
+    /// <summary>The open CDC master list that runs out first (read-only; lists are kept on the CDC page).</summary>
     string? CdcNo,
     DateOnly? CdcValidUntil,
+    int OpenCdcLists,
     string? Notes,
     string? AddressKm,
     /// <summary>CM per declaration; null = the company default.</summary>
@@ -38,8 +40,6 @@ public record SaveClientDto(
     string? Address,
     string? ContactName,
     string? Phone,
-    string? CdcNo,
-    DateOnly? CdcValidUntil,
     string? Notes,
     bool IsActive = true,
     string? AddressKm = null,
